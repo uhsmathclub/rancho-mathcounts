@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Projector</title>
+  <!-- Everything on this page comes from puzzles.js. Edit that file, not this one. -->
+  <link rel="stylesheet" href="../boring/style.css">
+  <style>
+    body { font-size: 24px; }
+    .proj { max-width: 1100px; margin: 0 auto; padding: 18px 24px; text-align: center; }
+    .proj h1 { font-size: clamp(40px, 5.5vw, 68px); margin: 8px 0 4px; line-height: 1.05; }
+    .url { display: inline-block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: clamp(32px, 4.6vw, 56px); font-weight: 800;
+           background: var(--crust-dark); color: #fff; padding: 10px 26px; border-radius: 18px; border-bottom: 6px solid var(--gold); margin: 8px 0 14px; }
+    .steps { text-align: left; max-width: 900px; margin: 0 auto; font-size: 25px; }
+    .steps li { margin-bottom: 6px; }
+    .clock { font-size: clamp(56px, 9vw, 110px); line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--berry); margin: 6px 0; }
+    .clock.done { color: var(--crust-dark); }
+  </style>
+  <script>
+    window.__loadErrors = [];
+    window.addEventListener("error", function (e) {
+      window.__loadErrors.push({ message: e.message, file: (e.filename || "").split("/").pop().split("?")[0], line: e.lineno });
+    });
+    // Always load the newest puzzles.js (skips the browser's saved copy).
+    document.write('<script src="../puzzles.js?v=' + Date.now() + '"><\/script>');
+  </script>
+</head>
+<body>
+  <main class="proj" id="proj">
+    <div class="hero-kicker" id="kicker" hidden></div>
+    <h1 id="title"></h1>
+    <div id="goTo"></div>
+    <div class="url" id="url"></div>
+    <ol class="steps" id="steps"></ol>
+    <div class="clock" id="clock"></div>
+    <button class="btn big" id="startBtn"></button>
+  </main>
+  <script src="../boring/lib.js"></script>
+  <script>
+    (function () {
+      var C = window.ESCAPE_CONFIG, L = window.EscapeLib;
+      if (!C) {
+        var errs = (window.__loadErrors || []).map(function (e) { return e.file + " line " + e.line + ": " + e.message; }).join("<br>");
+        document.getElementById("proj").innerHTML = '<section class="card error-card"><h1>puzzles.js has a problem</h1>' +
+          "<p>Open the game page (one folder up) to see what to fix.</p><p>" + errs + "</p></section>";
+        return;
+      }
+      var P = C.projector || {};
+      function set(id, html) { document.getElementById(id).innerHTML = html || ""; }
+      document.title = "Projector · " + String(C.title || "").replace(/<[^>]*>/g, "");
+      if (C.kicker) { set("kicker", C.kicker); document.getElementById("kicker").hidden = false; }
+      set("title", C.title);
+      set("goTo", P.goTo);
+      document.getElementById("url").textContent = C.siteUrl || location.host + location.pathname.replace(/projector(\.html|\/(index\.html)?)$/, "");
+      set("steps", (P.steps || []).map(function (s) { return "<li>" + s + "</li>"; }).join(""));
+      set("startBtn", P.startButton || "Start");
+
+      var limit = (Number(C.timeLimitMinutes) || 20) * 60000, endAt = null;
+      var clock = document.getElementById("clock"), btn = document.getElementById("startBtn");
+      clock.textContent = L ? L.formatTime(limit) : "";
+      btn.addEventListener("click", function () { endAt = Date.now() + limit; btn.hidden = true; });
+      setInterval(function () {
+        if (!endAt || !L) return;
+        var left = endAt - Date.now();
+        if (left <= 0) { clock.innerHTML = P.timesUp || ""; clock.classList.add("done"); clock.style.fontSize = "48px"; return; }
+        clock.textContent = L.formatTime(left + 999);
+      }, 250);
+    })();
+  </script>
+</body>
+</html>

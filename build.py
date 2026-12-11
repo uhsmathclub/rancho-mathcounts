@@ -5,6 +5,7 @@ Layout:
     content/      site.yml, home.yml, tryouts.md, resources.md
     assets/       photographs and the logo
     templates/    page templates, stylesheet, scripts
+    static/       self-contained pages copied as they are (static/cheese -> /cheese)
     apps-script/  the fallback web app; Stylesheet.html, Script.html,
                   Form.html and Hello.html in there are GENERATED from
                   templates/ by this script
@@ -34,6 +35,7 @@ CONTENT = ROOT / "content"
 ASSETS = ROOT / "assets"
 TEMPLATES = ROOT / "templates"
 APPS_SCRIPT = ROOT / "apps-script"
+STATIC = ROOT / "static"
 
 DOMAIN = "mc.uhsmathclub.org"
 LANGS = {"en": "en", "zh": "zh-Hans", "ko": "ko"}
@@ -393,6 +395,18 @@ def main() -> int:
     # static assets
     for name in ("site.css", "site.js", "form.js", "hello.js"):
         shutil.copy(TEMPLATES / name, OUT / name)
+
+    # Self-contained pages published as they are, outside the site's design:
+    # static/cheese/ becomes /cheese/. A folder's index.html is its address,
+    # so static/cheese/projector/index.html serves /cheese/projector.
+    if STATIC.exists():
+        print("static:")
+        for folder in sorted(p for p in STATIC.iterdir() if not p.name.startswith(".")):
+            if folder.is_dir():
+                shutil.copytree(folder, OUT / folder.name)
+            else:
+                shutil.copy(folder, OUT / folder.name)
+            print(f"  /{folder.name}{'/' if folder.is_dir() else ''}")
 
     svg = minify_svg()
     (OUT / "favicon.svg").write_text(svg, encoding="utf-8")

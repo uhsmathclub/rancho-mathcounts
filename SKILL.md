@@ -519,7 +519,7 @@ When proposing copy, present it as a table of English / Chinese / Korean and wai
 - GitHub Pages at `mc.uhsmathclub.org`, with a `CNAME` file and HTTPS enforced.
 - Clean URLs come from directory indexes: `/tryouts/index.html`, `/resources/index.html`, `/hello/index.html`. Do not rely on extensionless `.html` serving.
 - Content sources compile to HTML in CI. The deployed artifact is built, not committed, so the repository stays readable.
-- The repository root holds only `build.py`, `requirements.txt`, `SKILL.md`, and the dotfiles. Everything else is grouped: `content/` for the YAML and markdown a coach edits, `assets/` for photographs and the logo, `templates/` for the page templates and the stylesheet, `apps-script/` for the fallback web app. A root that fits on one screen is worth the extra path segment.
+- The repository root holds only `build.py`, `requirements.txt`, `SKILL.md`, and the dotfiles. Everything else is grouped: `content/` for the YAML and markdown a coach edits, `assets/` for photographs and the logo, `templates/` for the page templates and the stylesheet, `apps-script/` for the fallback web app, `static/` for self-contained pages published as they are (`static/cheese/` becomes `/cheese/`, a folder's `index.html` is its address, and none of this file's design rules apply inside them). A root that fits on one screen is worth the extra path segment.
 - One stylesheet, one script, both small enough to consider inlining. No bundler, no framework, no dependency tree that will rot.
 - `/hello` is `noindex`.
 

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hide the answers · Escape room tools</title>
+  <link rel="stylesheet" href="../boring/style.css">
+  <style>
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #f0e4cf; vertical-align: top; font-size: 16px; }
+    .ok { color: var(--ok); font-weight: 700; }
+    .bad { color: var(--berry); font-weight: 700; }
+    textarea.result { width: 100%; height: 220px; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; border-radius: 10px; padding: 10px; border: 1px solid #e6d3b3; }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+    .step { font-weight: 800; color: var(--berry); }
+  </style>
+  <script>
+    window.__loadErrors = [];
+    window.addEventListener("error", function (e) { window.__loadErrors.push(e.message + " (line " + e.lineno + ")"); });
+    document.write('<script src="../puzzles.js?v=' + Date.now() + '"><\/script>');
+  </script>
+</head>
+<body>
+  <main class="app">
+    <h1 class="page-title">Hide the answers</h1>
+    <p class="muted">Organizers only. This turns every plain answer in <code>puzzles.js</code> into a scrambled code, so nobody can find the answers by viewing the page source. The game still accepts the exact same answers.</p>
+
+    <section class="card">
+      <div class="label">Right now (puzzles.js in this folder)</div>
+      <div id="status"></div>
+    </section>
+
+    <section class="card">
+      <div class="label">Hide them</div>
+      <p><span class="step">1.</span> Choose your <code>puzzles.js</code>:
+        <input type="file" id="file" accept=".js,text/javascript"></p>
+      <div id="result"></div>
+    </section>
+
+    <p class="muted">Once an answer is hidden, there's no way to turn it back into the plain answer, so save the answer key this page shows you. To change an answer later, type the new plain answer over the scrambled one in puzzles.js and run this page again. It only scrambles answers that are still plain.</p>
+  </main>
+
+  <script src="../boring/lib.js"></script>
+  <script>
+    (function () {
+      var L = window.EscapeLib, C = window.ESCAPE_CONFIG;
+      var esc = L ? L.escapeHtml : function (s) { return String(s); };
+      var statusBox = document.getElementById("status"), resultBox = document.getElementById("result");
+
+      function isHidden(a) { return String(a).indexOf("h:") === 0; }
+      function list(a) { return [].concat(a == null ? [] : a); }
+      function allLocks(cfg) { return (cfg.rooms || []).concat(cfg.door ? [cfg.door] : []); }
+
+      // ---- Status of the puzzles.js next to this page ----
+      if (!L) { statusBox.innerHTML = '<p class="bad">Couldn\'t load boring/lib.js. Keep the tools folder next to the boring folder.</p>'; }
+      else if (!C) { statusBox.innerHTML = '<p class="bad">Couldn\'t read puzzles.js: ' + esc(window.__loadErrors.join(" · ") || "is it next to the tools folder?") + "</p>"; }
+      else {
+        var visible = 0;
+        statusBox.innerHTML = "<table><tr><th>Lock</th><th>Answer</th></tr>" + allLocks(C).map(function (r) {
+          var plain = list(r.answer).filter(function (a) { return !isHidden(a); });
+          visible += plain.length ? 1 : 0;
+          return "<tr><td>" + r.name + "</td><td>" + (plain.length
+            ? '<span class="bad">Visible:</span> ' + plain.map(esc).join(" / ")
+            : '<span class="ok">Hidden ✓</span>') + "</td></tr>";
+        }).join("") + "</table>" +
+        (visible ? '<p class="bad">' + visible + " to hide. Do step 1 below.</p>" : '<p class="ok">All answers are hidden. Good to upload.</p>');
+      }
+
+      // ---- Read a puzzles.js file and hide its answers ----
+      function readConfig(text) {
+        var w = {};
+        new Function("window", text)(w);
+        if (!w.ESCAPE_CONFIG) throw new Error("This file doesn't look like puzzles.js.");
+        return w.ESCAPE_CONFIG;
+      }
+
+      function hideText(text) {
+        var cfg = readConfig(text);
+        var locks = allLocks(cfg), byId = {};
+        locks.forEach(function (r) { byId[r.id] = r; });
+
+        var ids = [], idRe = /^[ \t]*id\s*:\s*["'`]([^"'`]+)["'`]/gm, m;
+        while ((m = idRe.exec(text))) ids.push({ at: m.index, id: m[1] });
+
+        var done = {}, problems = [], key = [], changed = 0;
+        var ansRe = /^([ \t]*answer\s*:\s*)(\[[^\]]*\]|"[^"\n]*"|'[^'\n]*'|`[^`]*`|-?\d[\d.,]*)/gm;
+        var out = text.replace(ansRe, function (whole, pre, lit, at) {
+          var owner = null;
+          for (var i = 0; i < ids.length && ids[i].at < at; i++) owner = ids[i].id;
+          var room = owner && byId[owner];
+          if (!room) { problems.push("Found an answer line that isn't inside a room (near character " + at + ")."); return whole; }
+          done[room.id] = true;
+          var answers = list(room.answer);
+          var plain = answers.filter(function (a) { return !isHidden(a); });
+          if (plain.length) key.push({ name: room.name, plain: plain });
+          if (!plain.length) return whole;
+          changed++;
+          var hashed = answers.map(function (a) { return isHidden(a) ? String(a) : L.answerKey(cfg.gameId, room.id, String(a)); });
+          return pre + (Array.isArray(room.answer)
+            ? "[" + hashed.map(function (h) { return '"' + h + '"'; }).join(", ") + "]"
+            : '"' + hashed[0] + '"');
+        });
+
+        locks.forEach(function (r) { if (!done[r.id]) problems.push('Couldn\'t find the answer line for "' + r.name + '". Make sure it\'s on its own line, like  answer: "16",'); });
+
+        // Double-check: the new file still accepts every original answer.
+        var after = readConfig(out);
+        allLocks(after).forEach(function (r) {
+          var before = byId[r.id];
+          list(before.answer).forEach(function (a) {
+            if (isHidden(a)) return;
+            if (!L.isCorrect(after.gameId, r.id, String(a), r.answer)) problems.push('Self-check failed for "' + r.name + '". Don\'t use the result.');
+          });
+          if (list(r.answer).some(function (a) { return !isHidden(a); })) problems.push('"' + r.name + '" still has a visible answer.');
+        });
+        return { text: out, changed: changed, key: key, problems: problems };
+      }
+
+      document.getElementById("file").addEventListener("change", function () {
+        var f = this.files && this.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var res;
+          try { res = hideText(String(reader.result)); }
+          catch (e) { resultBox.innerHTML = '<p class="bad">Couldn\'t read that file: ' + esc(e.message) + '</p><p>Open index.html?test to find the mistake first.</p>'; return; }
+          if (res.problems.length) {
+            resultBox.innerHTML = '<p class="bad">Something needs fixing first:</p><ul>' + res.problems.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ul>";
+            return;
+          }
+          if (!res.changed) { resultBox.innerHTML = '<p class="ok">Every answer in that file is already hidden. Nothing to do.</p>'; return; }
+          resultBox.innerHTML =
+            '<p class="ok">Hid ' + res.changed + " answer" + (res.changed === 1 ? "" : "s") + ". Everything else in the file is unchanged.</p>" +
+            '<p><span class="step">2.</span> Save this answer key somewhere private (like References):</p>' +
+            "<table><tr><th>Lock</th><th>Answer</th></tr>" + res.key.map(function (k) { return "<tr><td>" + k.name + "</td><td>" + k.plain.map(esc).join(" / ") + "</td></tr>"; }).join("") + "</table>" +
+            '<p><span class="step">3.</span> Download the new file and use it to replace <code>puzzles.js</code> in the folder (same name, same place). Then refresh this page: everything should say Hidden ✓.</p>' +
+            '<div class="btn-row"><button class="btn" id="dl">Download puzzles.js</button><button class="btn ghost" id="cp">Copy all the text instead</button></div>' +
+            '<textarea class="result" id="txt" readonly></textarea>';
+          var ta = document.getElementById("txt");
+          ta.value = res.text;
+          document.getElementById("dl").addEventListener("click", function () {
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(new Blob([res.text], { type: "text/javascript" }));
+            a.download = "puzzles.js";
+            document.body.appendChild(a); a.click(); a.remove();
+          });
+          document.getElementById("cp").addEventListener("click", function () {
+            var btn = this;
+            function done() { btn.textContent = "Copied! Paste it over everything in puzzles.js"; }
+            if (navigator.clipboard) navigator.clipboard.writeText(res.text).then(done, function () { ta.select(); document.execCommand("copy"); done(); });
+            else { ta.select(); document.execCommand("copy"); done(); }
+          });
+        };
+        reader.readAsText(f);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Escape Room</title>
+  <!-- All the text comes from puzzles.js. Edit that file, not this one. -->
+  <link rel="stylesheet" href="boring/style.css">
+  <script>
+    // Catches mistakes in puzzles.js so the page can explain them instead of going blank.
+    window.__loadErrors = [];
+    window.addEventListener("error", function (e) {
+      window.__loadErrors.push({
+        message: e.message,
+        file: (e.filename || "").split("/").pop().split("?")[0],
+        line: e.lineno
+      });
+    });
+    // Always load the newest puzzles.js (skips the browser's saved copy).
+    document.write('<script src="puzzles.js?v=' + Date.now() + '"><\/script>');
+  </script>
+</head>
+<body>
+  <div id="testBanner" class="test-banner" hidden>TEST MODE: skip buttons are on, and finish screens don't count.<span id="answerWarning"></span></div>
+
+  <header id="topbar" class="topbar" hidden>
+    <div class="topbar-title" id="topTitle"></div>
+    <div class="topbar-stats">
+      <span class="stat" id="topGroup"></span>
+      <span class="stat" id="topProgress"></span>
+      <span class="stat timer" id="topTimer" aria-live="off"></span>
+    </div>
+  </header>
+
+  <main id="app" class="app">
+    <noscript>
+      <div class="card">This escape room needs JavaScript. Please turn it on, or try a different browser.</div>
+    </noscript>
+  </main>
+
+  <footer class="footer">
+    <a href="#reset" id="resetLink" hidden></a>
+  </footer>
+
+  <script src="boring/lib.js"></script>
+  <script src="boring/game.js"></script>
+</body>
+</html>
