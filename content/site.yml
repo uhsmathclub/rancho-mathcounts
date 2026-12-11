@@ -6,7 +6,7 @@
 #   Who has access:  Anyone
 # then paste the /exec URL here. Leave it blank and /hello will simply
 # report that check-in is unreachable.
-apps_script_url: "https://script.google.com/a/macros/iusd.org/s/AKfycbyXDPNzEKen0motfkX0zcbwvAEb-7uvE-f_yLgoQX-du_7jwkaDXBpnbZfQlrP_usXwuQ/exec"
+apps_script_url: "https://script.google.com/a/macros/iusd.org/s/AKfycbyGusCXDx4l3Pzr7BZOlu_YJ07trDyvKrTs26lr5Z55-IWoCncS2dvjaXxlbm8jtVNz5Q/exec"
 
 # true: /hello just sends students to the Apps Script's own check-in page
 # (the URL above). Use this while the district only lets signed-in IUSD
