@@ -13,4 +13,4 @@ apps_script_url: "https://script.google.com/a/macros/iusd.org/s/AKfycbyGusCXDx4l
 # accounts reach the Apps Script: students are signed in on their
 # Chromebooks, but /hello's own check-in form is not, so it can't connect.
 # false: /hello shows its own check-in form again.
-hello_redirect: true
+hello_redirect: false
