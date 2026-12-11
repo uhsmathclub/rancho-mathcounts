@@ -89,7 +89,6 @@
     "roomsSolved": "Rooms solved: {solved}/{total}",
     "timeLeft": "Time left {time}",
     "overtime": "Overtime +{time}",
-    "storyLabel": "The situation",
     "rulesLabel": "How it works",
     "groupNameLabel": "Group name",
     "groupNamePlaceholder": "e.g. The Graham Crackers",
@@ -106,19 +105,17 @@
     "doorLockedOne": "Locked · solve 1 more room",
     "doorLockedMany": "Locked · solve {left} more rooms",
     "doorUnlocked": "Unlocked! Enter the exit code",
-    "cluesLabel": "Clues collected",
     "overtimeBanner": "The morning crew is pulling in! Time's up, but keep going: Brandon still needs out.",
-    "backToMap": "← Back to the map",
-    "roomStoryLabel": "What Brandon finds",
+    "backToMap": "Back to the map",
     "lockLabel": "The lock",
     "answerLabel": "Your answer",
     "answerPlaceholder": "Type your answer",
     "tryButton": "Try it",
     "cooldown": "Keypad locked for {seconds}s…",
-    "unlocked": "✓ Unlocked!",
+    "unlocked": "Unlocked!",
     "clueFoundLabel": "Clue found",
-    "nextToMap": "Back to the map →",
-    "nextToDoor": "Go to the front doors →",
+    "nextToMap": "Back to the map",
+    "nextToDoor": "Go to the front doors",
     "doorNotReady": "The front doors are locked tight. Brandon needs every clue first. Rooms left:",
     "stickyNotesLabel": "Brandon's sticky notes",
     "hintsLabel": "Hints",
@@ -281,13 +278,13 @@
     var rules = (intro.rules || []).map(function (r) { return "<li>" + r + "</li>"; }).join("");
     app.innerHTML =
       '<section class="hero">' +
-      (C.kicker ? '<div class="hero-kicker">' + C.kicker + "</div>" : "") +
       "<h1>" + (C.title || "") + "</h1>" +
-      (C.subtitle ? '<p class="hero-sub">' + C.subtitle + "</p>" : "") +
+      // The kicker rides along in the subtitle line instead of sitting above the title.
+      ((C.kicker || C.subtitle) ? '<p class="hero-sub">' + [C.kicker, C.subtitle].filter(Boolean).join(" · ") + "</p>" : "") +
       "</section>" +
       '<div class="two-col">' +
-      '<section class="card story"><div class="label">' + T("storyLabel") + '</div><p>' + (intro.story || "") + "</p>" +
-      (rules ? '<div class="label">' + T("rulesLabel") + '</div><ol class="rules">' + rules + "</ol>" : "") +
+      '<section class="card story"><p class="lede">' + (intro.story || "") + "</p>" +
+      (rules ? '<h2 class="section-head">' + T("rulesLabel") + '</h2><ol class="rules">' + rules + "</ol>" : "") +
       "</section>" +
       "<aside>" + phoneHtml() + "</aside>" +
       "</div>" +
@@ -343,11 +340,6 @@
       ? '<a class="room-card door unlocked" href="#room/' + esc(DOOR.id) + '"><span class="room-name">' + DOOR.name + '</span><span class="room-status">' + T("doorUnlocked") + "</span></a>"
       : '<div class="room-card door locked" aria-disabled="true"><span class="room-name">' + DOOR.name + '</span><span class="room-status">' + (left === 1 ? T("doorLockedOne") : T("doorLockedMany", { left: left })) + "</span></div>";
 
-    var clues = ROOMS.map(function (r) {
-      var s = rs(r.id);
-      return "<li><span>" + r.name + '</span><b class="clue-val">' + (s.solvedAt ? esc(r.clue != null ? r.clue : "✓") : "?") + "</b></li>";
-    }).join("");
-
     var extra = ROOMS.filter(function (r) { return rs(r.id).solvedAt && r.solvedText; })
       .sort(function (a, b) { return rs(a.id).solvedAt - rs(b.id).solvedAt; })
       .map(function (r) { return fill(r, r.solvedText); });
@@ -361,7 +353,6 @@
       '<div class="room-grid">' + cards + doorCard + "</div>" +
       "</section>" +
       "<aside>" +
-      '<section class="card clues"><div class="label">' + T("cluesLabel") + '</div><ul class="clue-list">' + clues + "</ul></section>" +
       phoneHtml(extra) +
       "</aside></div>";
     scrollPhones();
@@ -398,7 +389,7 @@
 
     var cluesHtml = "";
     if (isDoor) {
-      cluesHtml = '<section class="card clues"><div class="label">' + T("stickyNotesLabel") + '</div><ul class="clue-list">' +
+      cluesHtml = '<section class="card clues"><h2 class="section-head">' + T("stickyNotesLabel") + '</h2><ul class="clue-list">' +
         ROOMS.map(function (r) { return "<li><span>" + r.name + '</span><b class="clue-val">' + esc(r.clue != null ? r.clue : "✓") + "</b></li>"; }).join("") +
         "</ul></section>";
     }
@@ -406,7 +397,7 @@
     app.innerHTML =
       '<a class="back" href="#map">' + T("backToMap") + "</a>" +
       '<h1 class="page-title">' + room.name + "</h1>" +
-      '<section class="card story"><div class="label">' + T("roomStoryLabel") + '</div><p>' + (fill(room, room.story) || "") + "</p>" +
+      '<section class="card story"><p class="lede">' + (fill(room, room.story) || "") + "</p>" +
       (room.image ? '<img class="room-img" src="' + esc(room.image) + '" alt="">' : "") +
       "</section>" +
       cluesHtml +
@@ -428,10 +419,10 @@
         ? '<a class="btn big" href="#room/' + esc(DOOR.id) + '">' + T("nextToDoor") + "</a>"
         : '<a class="btn big" href="#map">' + T("nextToMap") + "</a>";
       box.innerHTML =
-        '<div class="label">' + T("lockLabel") + '</div><div class="problem-text">' + (fill(room, room.problem) || "") + "</div>" +
+        '<h2 class="section-head">' + T("lockLabel") + '</h2><div class="problem-text">' + (fill(room, room.problem) || "") + "</div>" +
         '<div class="solved-panel"><div class="solved-head">' + T("unlocked") + "</div>" +
         (room.solvedText ? phoneLine(fill(room, room.solvedText)) : "") +
-        (!isDoor && room.clueText ? '<div class="clue-found"><div class="label">' + T("clueFoundLabel") + "</div>" + fill(room, room.clueText) + "</div>" : "") +
+        (!isDoor && room.clueText ? '<p class="clue-found"><b>' + T("clueFoundLabel") + ":</b> " + fill(room, room.clueText) + "</p>" : "") +
         next + "</div>";
       var hb = document.getElementById("hintsBox");
       if (hb) hb.hidden = true;
@@ -439,7 +430,7 @@
     }
 
     box.innerHTML =
-      '<div class="label">' + T("lockLabel") + '</div><div class="problem-text">' + (fill(room, room.problem) || "") + "</div>" +
+      '<h2 class="section-head">' + T("lockLabel") + '</h2><div class="problem-text">' + (fill(room, room.problem) || "") + "</div>" +
       '<form id="answerForm" class="answer-form" autocomplete="off">' +
       '<label for="answerInput">' + (fill(room, room.answerLabel) || T("answerLabel")) + "</label>" +
       '<div class="answer-row"><input id="answerInput" type="text" spellcheck="false" autocapitalize="off" placeholder="' + esc(stripTags(T("answerPlaceholder"))) + '">' +
@@ -519,7 +510,7 @@
     var states = hintStates(room);
     view.hintSig = states.map(function (h) { return h.st; }).join(",");
     var penalty = HINT_PENALTY_MS ? T("hintPenalty", { seconds: Math.round(HINT_PENALTY_MS / 1000) }) : "";
-    box.innerHTML = '<div class="label">' + T("hintsLabel") + "</div>" + states.map(function (h) {
+    box.innerHTML = '<h2 class="section-head">' + T("hintsLabel") + "</h2>" + states.map(function (h) {
       var n = h.i + 1;
       if (h.st === "shown") return '<div class="hint shown">' + T("hintShown", { n: n, text: fill(room, room.hints[h.i].text) }) + "</div>";
       if (h.st === "ready") return '<div class="hint ready"><button class="btn ghost" data-reveal="' + h.i + '">' + T("hintReveal", { n: n }) + penalty + "</button></div>";

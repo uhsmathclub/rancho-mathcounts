@@ -43,7 +43,7 @@ window.ESCAPE_CONFIG = {
 
   title: `Escape the Cheesecake Factory`,                      // EDIT (optional)
   subtitle: `FLEX Time [12/11/26]`, // EDIT (optional)
-  kicker: `Rancho MATHCOUNTS`,      // small red tag above the title (start screen + projector)
+  kicker: `Rancho MATHCOUNTS`,      // shown with the subtitle (start screen) and under the title (projector)
 
   // Where students go. Shown on the projector page (/cheese/projector).
   // They first go to the attendance app at the hello page, when they're then redirected to the cheese page.
@@ -284,7 +284,7 @@ window.ESCAPE_CONFIG = {
   // ---------------------------------------------------------------
   projector: {
     goTo: `Check in at`,
-    codeLabel: `Code`,
+    codeLabel: `with the code`,      // reads as one sentence: "Check in at … with the code …"
     steps: [
       `Get in groups of 2 or 3. <b>One device per group.</b>`,
       `Check in with the code above. It'll send you to the escape room.`,
@@ -305,7 +305,6 @@ window.ESCAPE_CONFIG = {
     overtime: `Overtime +{time}`,
 
     // Start screen
-    storyLabel: `The situation`,
     rulesLabel: `How it works`,
     groupNameLabel: `Group name`,
     groupNamePlaceholder: ``,
@@ -324,21 +323,19 @@ window.ESCAPE_CONFIG = {
     doorLockedOne: `Locked · solve 1 more room`,
     doorLockedMany: `Locked · solve {left} more rooms`,
     doorUnlocked: `Unlocked! Enter the exit code`,
-    cluesLabel: `Clues collected`,
     overtimeBanner: `The morning crew is arriving! Time's up, but keep going: Brandon still needs out.`,
 
     // Inside a room
-    backToMap: `← Back to the map`,
-    roomStoryLabel: `What Brandon finds`,
+    backToMap: `Back to the map`,
     lockLabel: `The lock`,
     answerLabel: `Your answer`,          // used when a room has no answerLabel
     answerPlaceholder: `Type your answer`,
     tryButton: `Try it`,
     cooldown: `Keypad locked for {seconds}s…`,
-    unlocked: `✓ Unlocked!`,
+    unlocked: `Unlocked!`,
     clueFoundLabel: `Clue found`,
-    nextToMap: `Back to the map →`,
-    nextToDoor: `Go to the front doors →`,
+    nextToMap: `Back to the map`,
+    nextToDoor: `Go to the front doors`,
 
     // Front doors
     doorNotReady: `The front doors are locked tight. Brandon needs every clue first. Rooms left:`,
