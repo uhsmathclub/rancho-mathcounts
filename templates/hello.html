@@ -1,6 +1,17 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% if redirect %}
+{# ---------- forwarding ----------
+   site.yml has hello_redirect on: the district only lets signed-in
+   accounts reach the Apps Script, and this page's background requests are
+   never signed in. Students are signed in on their Chromebooks, so the
+   Apps Script's own check-in page (MATHCOUNTS.html) works for them. #}
+<section class="checkin">
+  <h1 data-zh="签到" data-ko="체크인">Check In</h1>
+  <a class="btn" href="{{ endpoint }}" data-zh="继续" data-ko="계속">Continue</a>
+</section>
+{% else %}
 <section class="checkin">
 
   {# ---------- step 1: the gate ---------- #}
@@ -125,10 +136,15 @@
   </div>
 
 </section>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
+{% if redirect %}
+<script>location.replace({{ endpoint | tojson }});</script>
+{% else %}
 <script>window.MC_ENDPOINT = {{ endpoint | tojson }};</script>
 <script src="/form.js"></script>
 <script src="/hello.js"></script>
+{% endif %}
 {% endblock %}

@@ -374,6 +374,7 @@ def main() -> int:
             "page": "hello",
             "noindex": True,
             "endpoint": endpoint,
+            "redirect": bool(site.get("hello_redirect")) and bool(endpoint),
         }),
         ("404.html", "404.html", {
             "title": "Page Not Found — Rancho MATHCOUNTS",
