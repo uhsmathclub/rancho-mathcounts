@@ -52,8 +52,9 @@
     if (!/^[A-Za-z0-9_-]+$/.test(r.id)) problems.push(label + ": the id can only use letters, numbers, - and _.");
     if (seen[r.id]) problems.push("Two rooms share the id <code>" + esc(r.id) + "</code>. Each id must be different.");
     seen[r.id] = true;
+    if (r.make != null && typeof r.make !== "function") problems.push(label + ": <code>make</code> has to be a function.");
     var a = r.answer;
-    if (a == null || a === "" || (Array.isArray(a) && a.length === 0)) problems.push(label + " has no <code>answer</code>.");
+    if (typeof r.make !== "function" && (a == null || a === "" || (Array.isArray(a) && a.length === 0))) problems.push(label + " has no <code>answer</code>.");
   });
   if (problems.length) { showFatal("puzzles.js needs a fix", problems); return; }
 
@@ -70,6 +71,7 @@
     document.getElementById("testBanner").hidden = false;
     // Remind organizers if any answers can still be read from the page source.
     var visible = ALL.filter(function (r) {
+      if (typeof r.make === "function") return false; // worked out per group; nothing to hide
       return [].concat(r.answer).some(function (a) { return String(a).indexOf("h:") !== 0; });
     }).length;
     var warn = document.getElementById("answerWarning");
@@ -134,7 +136,6 @@
     "tableFinished": "Finished",
     "tableCode": "Code",
     "lastStep": "Last step:",
-    "resetLink": "Next group on this device? Reset",
     "resetTitle": "Reset this device?",
     "resetText": "This erases {group}'s progress on this device so a new group can start. If you just finished, take your screenshot first!",
     "resetThisGroup": "this group",
@@ -148,15 +149,13 @@
       return vars && vars[k] != null ? vars[k] : m;
     });
   }
-  var resetLinkEl = document.getElementById("resetLink");
-  if (resetLinkEl) resetLinkEl.innerHTML = T("resetLink");
   function byId(id) { for (var i = 0; i < ALL.length; i++) if (ALL[i].id === id) return ALL[i]; return null; }
 
   // ------------------------------------------------------------------
   // Saved progress (survives refreshes; falls back to memory if blocked)
   // ------------------------------------------------------------------
   var memoryStore = null;
-  function freshState() { return { v: 1, group: null, startedAt: null, finishedAt: null, rooms: {} }; }
+  function freshState() { return { v: 1, group: null, startedAt: null, finishedAt: null, rooms: {}, vars: {} }; }
   function load() {
     try {
       var raw = window.localStorage.getItem(KEY);
@@ -177,6 +176,34 @@
   var state = load();
   if (!state || typeof state !== "object" || !state.rooms) state = freshState();
 
+  // ------------------------------------------------------------------
+  // Each group's own numbers. A room with make() gets them once, when the
+  // group starts (or the first time an older save needs them), and keeps
+  // them through refreshes. {name} in that room's text is filled from them.
+  // ------------------------------------------------------------------
+  function randomInt(low, high) {
+    low = Math.ceil(low); high = Math.floor(high);
+    return low + Math.floor(Math.random() * (high - low + 1));
+  }
+  function varsFor(room) {
+    if (typeof room.make !== "function") return null;
+    if (!state.vars) state.vars = {};
+    if (!state.vars[room.id]) {
+      state.vars[room.id] = room.make(randomInt) || {};
+      save();
+    }
+    return state.vars[room.id];
+  }
+  function fill(room, text) {
+    var vars = varsFor(room);
+    if (!vars || text == null) return text;
+    return String(text).replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; });
+  }
+  function expected(room) {
+    var vars = varsFor(room);
+    return vars ? String(vars.answer) : room.answer;
+  }
+
   function rs(id) {
     if (!state.rooms[id]) state.rooms[id] = { openedAt: null, solvedAt: null, wrong: 0, cooldownUntil: 0, hintsRevealed: 0, lastMsg: "" };
     return state.rooms[id];
@@ -195,12 +222,10 @@
   // Top bar + timer
   // ------------------------------------------------------------------
   var topbar = document.getElementById("topbar");
-  var resetLink = document.getElementById("resetLink");
 
   function updateTopbar() {
     var playing = !!state.startedAt && !state.finishedAt;
     topbar.hidden = !playing;
-    resetLink.hidden = !state.startedAt;
     if (!playing) return;
     document.getElementById("topTitle").innerHTML = C.title || "";
     document.getElementById("topGroup").textContent = state.group ? state.group.name : "";
@@ -287,6 +312,7 @@
       state = freshState();
       state.group = { name: name.slice(0, 40), members: members };
       state.startedAt = Date.now();
+      ROOMS.forEach(varsFor);
       save();
       go("#map");
     });
@@ -308,15 +334,14 @@
       else if (s.openedAt) { status = T("statusInProgress"); cls = "progress"; }
       else { status = T("statusNotStarted"); cls = "new"; }
       return '<a class="room-card ' + cls + '" href="#room/' + esc(r.id) + '">' +
-        '<span class="room-icon">' + (r.icon || "") + "</span>" +
         '<span class="room-name">' + r.name + "</span>" +
         '<span class="room-status">' + status + "</span></a>";
     }).join("");
 
     var left = ROOMS.length - solved;
     var doorCard = allRoomsSolved()
-      ? '<a class="room-card door unlocked" href="#room/' + esc(DOOR.id) + '"><span class="room-icon">' + (DOOR.icon || "") + '</span><span class="room-name">' + DOOR.name + '</span><span class="room-status">' + T("doorUnlocked") + "</span></a>"
-      : '<div class="room-card door locked" aria-disabled="true"><span class="room-icon">🔒</span><span class="room-name">' + DOOR.name + '</span><span class="room-status">' + (left === 1 ? T("doorLockedOne") : T("doorLockedMany", { left: left })) + "</span></div>";
+      ? '<a class="room-card door unlocked" href="#room/' + esc(DOOR.id) + '"><span class="room-name">' + DOOR.name + '</span><span class="room-status">' + T("doorUnlocked") + "</span></a>"
+      : '<div class="room-card door locked" aria-disabled="true"><span class="room-name">' + DOOR.name + '</span><span class="room-status">' + (left === 1 ? T("doorLockedOne") : T("doorLockedMany", { left: left })) + "</span></div>";
 
     var clues = ROOMS.map(function (r) {
       var s = rs(r.id);
@@ -325,7 +350,7 @@
 
     var extra = ROOMS.filter(function (r) { return rs(r.id).solvedAt && r.solvedText; })
       .sort(function (a, b) { return rs(a.id).solvedAt - rs(b.id).solvedAt; })
-      .map(function (r) { return r.solvedText; });
+      .map(function (r) { return fill(r, r.solvedText); });
 
     app.innerHTML =
       (over ? '<div class="notice warn">' + T("overtimeBanner") + "</div>" : "") +
@@ -363,7 +388,7 @@
         .map(function (r) { return '<li><a href="#room/' + esc(r.id) + '">' + r.name + "</a></li>"; }).join("");
       app.innerHTML =
         '<a class="back" href="#map">' + T("backToMap") + "</a>" +
-        '<h1 class="page-title">🔒 ' + room.name + "</h1>" +
+        '<h1 class="page-title">' + room.name + "</h1>" +
         '<section class="card"><p>' + T("doorNotReady") + "</p><ul>" + missing + "</ul></section>";
       return;
     }
@@ -380,8 +405,8 @@
 
     app.innerHTML =
       '<a class="back" href="#map">' + T("backToMap") + "</a>" +
-      '<h1 class="page-title">' + (room.icon ? room.icon + " " : "") + room.name + "</h1>" +
-      '<section class="card story"><div class="label">' + T("roomStoryLabel") + '</div><p>' + (room.story || "") + "</p>" +
+      '<h1 class="page-title">' + room.name + "</h1>" +
+      '<section class="card story"><div class="label">' + T("roomStoryLabel") + '</div><p>' + (fill(room, room.story) || "") + "</p>" +
       (room.image ? '<img class="room-img" src="' + esc(room.image) + '" alt="">' : "") +
       "</section>" +
       cluesHtml +
@@ -403,10 +428,10 @@
         ? '<a class="btn big" href="#room/' + esc(DOOR.id) + '">' + T("nextToDoor") + "</a>"
         : '<a class="btn big" href="#map">' + T("nextToMap") + "</a>";
       box.innerHTML =
-        '<div class="label">' + T("lockLabel") + '</div><div class="problem-text">' + (room.problem || "") + "</div>" +
+        '<div class="label">' + T("lockLabel") + '</div><div class="problem-text">' + (fill(room, room.problem) || "") + "</div>" +
         '<div class="solved-panel"><div class="solved-head">' + T("unlocked") + "</div>" +
-        (room.solvedText ? phoneLine(room.solvedText) : "") +
-        (!isDoor && room.clueText ? '<div class="clue-found"><div class="label">' + T("clueFoundLabel") + "</div>" + room.clueText + "</div>" : "") +
+        (room.solvedText ? phoneLine(fill(room, room.solvedText)) : "") +
+        (!isDoor && room.clueText ? '<div class="clue-found"><div class="label">' + T("clueFoundLabel") + "</div>" + fill(room, room.clueText) + "</div>" : "") +
         next + "</div>";
       var hb = document.getElementById("hintsBox");
       if (hb) hb.hidden = true;
@@ -414,9 +439,9 @@
     }
 
     box.innerHTML =
-      '<div class="label">' + T("lockLabel") + '</div><div class="problem-text">' + (room.problem || "") + "</div>" +
+      '<div class="label">' + T("lockLabel") + '</div><div class="problem-text">' + (fill(room, room.problem) || "") + "</div>" +
       '<form id="answerForm" class="answer-form" autocomplete="off">' +
-      '<label for="answerInput">' + (room.answerLabel || T("answerLabel")) + "</label>" +
+      '<label for="answerInput">' + (fill(room, room.answerLabel) || T("answerLabel")) + "</label>" +
       '<div class="answer-row"><input id="answerInput" type="text" spellcheck="false" autocapitalize="off" placeholder="' + esc(stripTags(T("answerPlaceholder"))) + '">' +
       '<button class="btn" id="answerBtn" type="submit">' + T("tryButton") + "</button></div>" +
       '<p class="feedback" id="feedback" role="status">' + (s.lastMsg ? esc(s.lastMsg) : "") + "</p>" +
@@ -430,7 +455,7 @@
       var input = document.getElementById("answerInput");
       var val = input.value;
       if (!L.normalize(val)) return;
-      if (L.isCorrect(C.gameId, room.id, val, room.answer)) {
+      if (L.isCorrect(C.gameId, room.id, val, expected(room))) {
         solve(room);
       } else {
         s.wrong = (s.wrong || 0) + 1;
@@ -496,7 +521,7 @@
     var penalty = HINT_PENALTY_MS ? T("hintPenalty", { seconds: Math.round(HINT_PENALTY_MS / 1000) }) : "";
     box.innerHTML = '<div class="label">' + T("hintsLabel") + "</div>" + states.map(function (h) {
       var n = h.i + 1;
-      if (h.st === "shown") return '<div class="hint shown">' + T("hintShown", { n: n, text: room.hints[h.i].text }) + "</div>";
+      if (h.st === "shown") return '<div class="hint shown">' + T("hintShown", { n: n, text: fill(room, room.hints[h.i].text) }) + "</div>";
       if (h.st === "ready") return '<div class="hint ready"><button class="btn ghost" data-reveal="' + h.i + '">' + T("hintReveal", { n: n }) + penalty + "</button></div>";
       if (h.st === "waiting") return '<div class="hint locked">' + T("hintWaiting", { n: n, prev: h.i }) + "</div>";
       return '<div class="hint locked">' + T("hintLocked", { n: n, time: '<span data-hint-ms="' + h.i + '">' + L.formatTime(h.ms + 999) + "</span>" }) + "</div>";
@@ -563,7 +588,7 @@
       '<section class="finish' + (TEST ? " test" : "") + '">' +
       (TEST ? '<div class="test-stamp">TEST MODE · DOES NOT COUNT</div>' : "") +
       '<div class="finish-banner">' +
-      '<h1><span class="finish-check">✓</span> ' + (f.heading || "YOU FINISHED!") + "</h1>" +
+      '<h1>' + (f.heading || "YOU FINISHED!") + "</h1>" +
       '<p class="finish-sub">' + (f.text || "") + "</p>" +
       '<div class="finish-who">' +
       '<div class="who-row"><span class="who-label">' + T("tableGroup") + '</span><span class="who-group">' + esc(g.name) + "</span></div>" +
@@ -584,24 +609,6 @@
       "</div></div>" +
       "</section>";
 
-    confetti();
-  }
-
-  function confetti() {
-    var colors = ["#c8323c", "#d4a017", "#f6e3b4", "#8b5a2b", "#ffffff"];
-    var layer = document.createElement("div");
-    layer.className = "confetti";
-    for (var i = 0; i < 70; i++) {
-      var p = document.createElement("i");
-      p.style.left = Math.random() * 100 + "%";
-      p.style.background = colors[i % colors.length];
-      p.style.animationDelay = (Math.random() * 1.2) + "s";
-      p.style.animationDuration = (2.2 + Math.random() * 1.8) + "s";
-      p.style.transform = "rotate(" + Math.floor(Math.random() * 360) + "deg)";
-      layer.appendChild(p);
-    }
-    document.body.appendChild(layer);
-    setTimeout(function () { if (layer.parentNode) layer.parentNode.removeChild(layer); }, 4500);
   }
 
   // ------------------------------------------------------------------

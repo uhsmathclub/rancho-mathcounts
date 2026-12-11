@@ -57,6 +57,7 @@
       else {
         var visible = 0;
         statusBox.innerHTML = "<table><tr><th>Lock</th><th>Answer</th></tr>" + allLocks(C).map(function (r) {
+          if (typeof r.make === "function") return "<tr><td>" + r.name + '</td><td><span class="ok">Worked out for each group ✓</span></td></tr>';
           var plain = list(r.answer).filter(function (a) { return !isHidden(a); });
           visible += plain.length ? 1 : 0;
           return "<tr><td>" + r.name + "</td><td>" + (plain.length
@@ -78,6 +79,8 @@
         var cfg = readConfig(text);
         var locks = allLocks(cfg), byId = {};
         locks.forEach(function (r) { byId[r.id] = r; });
+        // Rooms with make() have no answer line: each group's answer is worked out in the game.
+        var fixed = locks.filter(function (r) { return typeof r.make !== "function"; });
 
         var ids = [], idRe = /^[ \t]*id\s*:\s*["'`]([^"'`]+)["'`]/gm, m;
         while ((m = idRe.exec(text))) ids.push({ at: m.index, id: m[1] });
@@ -101,12 +104,13 @@
             : '"' + hashed[0] + '"');
         });
 
-        locks.forEach(function (r) { if (!done[r.id]) problems.push('Couldn\'t find the answer line for "' + r.name + '". Make sure it\'s on its own line, like  answer: "16",'); });
+        fixed.forEach(function (r) { if (!done[r.id]) problems.push('Couldn\'t find the answer line for "' + r.name + '". Make sure it\'s on its own line, like  answer: "16",'); });
 
         // Double-check: the new file still accepts every original answer.
         var after = readConfig(out);
         allLocks(after).forEach(function (r) {
           var before = byId[r.id];
+          if (typeof before.make === "function") return;
           list(before.answer).forEach(function (a) {
             if (isHidden(a)) return;
             if (!L.isCorrect(after.gameId, r.id, String(a), r.answer)) problems.push('Self-check failed for "' + r.name + '". Don\'t use the result.');

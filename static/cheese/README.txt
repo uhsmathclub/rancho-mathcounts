@@ -4,9 +4,13 @@ Last updated: 12/11/2026
 =========================================================
 
 Brandon C. fell asleep in a booth at the Cheesecake Factory and woke up locked
-inside. Groups solve the rooms in any order. Each room gives a clue, the clues
-open the Front Doors, and the group gets a "YOU FINISHED!" screen to screenshot
-and submit on Google Classroom.
+inside. Groups check in on the attendance app (mc.uhsmathclub.org/hello), which
+sends them here. They solve the rooms in any order. Each room gives a clue, the
+clues open the Front Doors, and the "YOU FINISHED!" screen gives them a time and a
+code to enter back in the attendance app.
+
+Every group gets its own numbers in the four rooms (picked when they press
+Start), so copying another group's answers doesn't work.
 
 Everything runs in the browser: no server, no database, no logins. It works from
 any web host, from a subfolder (like mc.uhsmathclub.org/cheese), and even by
@@ -16,7 +20,7 @@ double-clicking index.html.
 WHAT'S IN THIS FOLDER
 ---------------------
 index.html               The game. This is what students open.
-projector/index.html     Big screen for the board: website address, steps, class timer.
+projector/index.html     Big screen for the board: check-in address, code and steps.
 projector.html           Sends old links on to projector/. Never needs editing.
 puzzles.js               ALL the text and content. The only file you edit.
 tools/hide-answers.html  Hides the answers in puzzles.js before uploading (organizers only).
@@ -31,8 +35,8 @@ PUTTING IT ONLINE
 Upload the whole folder so that index.html ends up at mc.uhsmathclub.org/cheese/
   Students go to:  mc.uhsmathclub.org/cheese
   Projector:       mc.uhsmathclub.org/cheese/projector
-If the address is different, change siteUrl near the top of puzzles.js so the
-projector shows the right link.
+The projector shows siteUrl (the attendance app) and checkinCode from the top of
+puzzles.js. Put the same code (CHEZ) in Dashboard!B1 of the attendance sheet.
 
 Updating it later: just replace puzzles.js on the site. Students get the new
 version as soon as they refresh. Their progress is kept.
@@ -59,8 +63,9 @@ index.html and the projector page both read puzzles.js, so save it, refresh, and
 both pages update. You never edit the .html files.
 
 What's where in puzzles.js, top to bottom:
-  title, subtitle, kicker   the name of the game and the small red tag above it
-  siteUrl                   the address shown on the projector
+  title, subtitle, kicker   the name of the game and the small tag above it
+  siteUrl                   the address shown on the projector (the attendance app)
+  checkinCode               the attendance app's code, shown on the projector
   timeLimitMinutes   20     countdown (groups can keep going after 0:00)
   cooldownSeconds    15     a wrong answer locks that keypad this long (stops guessing)
   hintPenaltySeconds  0     extra seconds per hint, if hints should cost something
@@ -81,6 +86,9 @@ Each room has:
   answer         the correct answer, in quotes: answer: "16"
                  more than one form allowed: answer: ["3/4", "0.75"]
                  (spaces and capitals don't matter; 16, 16.0 and 016 all count)
+  make           (instead of answer) picks each group's own numbers. It returns
+                 them by name plus "answer", and {name} anywhere in the room's
+                 text becomes that group's number. All four rooms use it now.
   hints          each unlocks "after" that many minutes in the room (now 3, 6, 9)
   solvedText     Brandon's text once they solve it
   clue           what they collect for the Front Doors (a digit, or several like "27")
@@ -110,6 +118,8 @@ The map, clue list and room count all adjust on their own.
 
 HIDING THE ANSWERS (do this before every upload)
 ------------------------------------------------
+Only the Front Doors has a fixed answer now; the four rooms work out each group's
+answer themselves (make), so there's nothing to hide in them.
 Hidden answers look like answer: "h:1abe2197d0ab09". The game still accepts the
 real answer, but nobody can read it from the page source.
 1. Write or change answers as plain text (type right over the h: codes).
@@ -142,46 +152,27 @@ BEFORE FLEX CHECKLIST
 [ ] Answers hidden (tools/hide-answers.html says all Hidden ✓)
 [ ] Tested with ?test and once for real
 [ ] Uploaded; mc.uhsmathclub.org/cheese opens on school wifi
-[ ] Google Classroom assignment created and scheduled for the start of FLEX
+[ ] Dashboard!B1 in the attendance sheet says CHEZ, and C1 links to this page
 [ ] Projector page link ready for Mrs. Gastelum
 
 
 DURING FLEX
 -----------
-- Mrs. Gastelum opens mc.uhsmathclub.org/cheese/projector on the board, presses "Start the class
-  timer", and can leave. It runs itself with no volunteers.
-- Groups of 3-4, one Chromebook per group. They type a group name and everyone's
-  names, then press Start.
+- Mrs. Gastelum opens mc.uhsmathclub.org/cheese/projector on the board and can
+  leave. It runs itself with no volunteers.
+- Groups of 2 or 3 (not enforced), one Chromebook per group. They check in, type a
+  group name and everyone's names, then press Start.
 - Progress is saved on each Chromebook, so a refresh or closed tab is fine.
-- Next group on the same Chromebook: the "Reset" link at the bottom of the page
-  (they type RESET). Take the screenshot first!
+- There's no reset button. If a Chromebook really has to start over, an
+  organizer adds #reset to the end of the address and types RESET.
 
 
 CHECKING SUBMISSIONS
 --------------------
 Each finish screen shows the group name and members at the top, then the time,
-hints used, wrong guesses, finish time, and a 6-character code. It all fits on
-one Chromebook screen, so one screenshot gets everything. The code is just
-there to make faking a screenshot harder; nobody needs to check it. Fastest time
-wins, if you want a winner.
-
-
-GOOGLE CLASSROOM ASSIGNMENT
----------------------------
-Title: Escape the Cheesecake Factory (Math Madness FLEX)
-
-Instructions:
-Brandon C. fell asleep at the Cheesecake Factory and got locked in. Help him escape!
-1. Get into a group of 3-4. Use one Chromebook per group.
-2. Go to mc.uhsmathclub.org/cheese and type your group name and everyone's names.
-3. Solve the rooms, collect the clues, and unlock the front doors.
-4. When you see the "YOU FINISHED!" screen, take a screenshot: press
-   Ctrl + Show windows (the key above 5 on your keyboard).
-5. Paste the screenshot into a Google Doc and turn in the Doc here.
-   Everyone in the group turns in the same screenshot.
-
-Attach: a blank Google Doc ("Make a copy for each student"), or let them make their own.
-Schedule it to post at the start of FLEX.
+hints used, wrong guesses, finish time, and a 6-character code. Groups enter
+the time and code in the attendance app. The code just makes a made-up time
+harder; nobody needs to check it. Fastest time wins, if you want a winner.
 
 
 TROUBLESHOOTING
@@ -194,7 +185,9 @@ Front Doors won't open          The door answer must be the clues in order. If y
                                 over the door's h: code and re-run hide-answers.
 Changes don't show up           Refresh. If it's online, make sure the new
                                 puzzles.js was uploaded.
-Group lost its progress         They switched Chromebooks or reset. Progress only
+Group lost its progress         They switched Chromebooks. Progress only
                                 lives on the Chromebook they started on.
 Time hit 0:00                   Groups can keep going; the timer shows overtime.
-Screenshot shortcut             Ctrl + Show windows (the key above 5).
+A room's numbers look odd       Each group's numbers are picked at Start and kept
+                                until #reset, so two groups seeing different
+                                numbers is expected.
