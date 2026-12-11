@@ -1,4 +1,4 @@
-Whatever you write in this cell appears at the top of the check-in page for every student, after they enter today's code.
+Whatever you write in this cell appears at the top of the check-in page for every student, after they enter today's code. Use the MATHCOUNTS menubar to perform actions like resetting the Spreadsheet for a new day.
 
 Write \n where you want a line break, and \\ if you need an actual backslash. Two line breaks in a row start a new paragraph. Anything the system doesn't recognise is left on the page exactly as you typed it, so a typo shows up rather than disappearing.
 
