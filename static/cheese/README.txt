@@ -4,10 +4,10 @@ Last updated: 12/11/2026
 =========================================================
 
 Brandon C. fell asleep in a booth at the Cheesecake Factory and woke up locked
-inside. Groups check in on the attendance app (mc.uhsmathclub.org/hello), which
-sends them here. They solve the rooms in any order. Each room gives a clue, the
+inside. Groups find the link in Timothy's Google Classroom announcement (or on
+the projector), solve the rooms in any order, and collect a clue from each. The
 clues open the Front Doors, and the "YOU FINISHED!" screen gives them a time and a
-code to enter back in the attendance app.
+code to comment on the Classroom announcement.
 
 Every group gets its own numbers in the four rooms (picked when they press
 Start), so copying another group's answers doesn't work.
@@ -20,7 +20,7 @@ double-clicking index.html.
 WHAT'S IN THIS FOLDER
 ---------------------
 index.html               The game. This is what students open.
-projector/index.html     Big screen for the board: check-in address, code and steps.
+projector/index.html     Big screen for the board: the address and the steps.
 projector.html           Sends old links on to projector/. Never needs editing.
 puzzles.js               ALL the text and content. The only file you edit.
 tools/hide-answers.html  Hides the answers in puzzles.js before uploading (organizers only).
@@ -35,8 +35,7 @@ PUTTING IT ONLINE
 Upload the whole folder so that index.html ends up at mc.uhsmathclub.org/cheese/
   Students go to:  mc.uhsmathclub.org/cheese
   Projector:       mc.uhsmathclub.org/cheese/projector
-The projector shows siteUrl (the attendance app) and checkinCode from the top of
-puzzles.js. Put the same code (CHEZ) in Dashboard!B1 of the attendance sheet.
+The projector shows siteUrl from the top of puzzles.js (and checkinCode, if set).
 
 Updating it later: just replace puzzles.js on the site. Students get the new
 version as soon as they refresh. Their progress is kept.
@@ -64,8 +63,8 @@ both pages update. You never edit the .html files.
 
 What's where in puzzles.js, top to bottom:
   title, subtitle, kicker   the name of the game and the small tag above it
-  siteUrl                   the address shown on the projector (the attendance app)
-  checkinCode               the attendance app's code, shown on the projector
+  siteUrl                   the address shown on the projector
+  checkinCode               (optional) a code shown next to the address
   timeLimitMinutes   20     countdown (groups can keep going after 0:00)
   cooldownSeconds    15     a wrong answer locks that keypad this long (stops guessing)
   hintPenaltySeconds  0     extra seconds per hint, if hints should cost something
@@ -152,7 +151,7 @@ BEFORE FLEX CHECKLIST
 [ ] Answers hidden (tools/hide-answers.html says all Hidden ✓)
 [ ] Tested with ?test and once for real
 [ ] Uploaded; mc.uhsmathclub.org/cheese opens on school wifi
-[ ] Dashboard!B1 in the attendance sheet says CHEZ, and C1 links to this page
+[ ] Google Classroom announcement posted, with the link to this page
 [ ] Projector page link ready for Mrs. Gastelum
 
 
@@ -160,8 +159,8 @@ DURING FLEX
 -----------
 - Mrs. Gastelum opens mc.uhsmathclub.org/cheese/projector on the board and can
   leave. It runs itself with no volunteers.
-- Groups of 2 or 3 (not enforced), one Chromebook per group. They check in, type a
-  group name and everyone's names, then press Start.
+- Groups of 2 or 3 (not enforced), one Chromebook per group. They type a group
+  name and everyone's names, then press Start.
 - Progress is saved on each Chromebook, so a refresh or closed tab is fine.
 - There's no reset button. If a Chromebook really has to start over, an
   organizer adds #reset to the end of the address and types RESET.
@@ -170,8 +169,8 @@ DURING FLEX
 CHECKING SUBMISSIONS
 --------------------
 Each finish screen shows the group name and members at the top, then the time,
-hints used, wrong guesses, finish time, and a 6-character code. Groups enter
-the time and code in the attendance app. The code just makes a made-up time
+hints used, wrong guesses, finish time, and a 6-character code. Groups comment
+the time and code on the Google Classroom announcement. The code just makes a made-up time
 harder; nobody needs to check it. Fastest time wins, if you want a winner.
 
 

@@ -45,12 +45,10 @@ window.ESCAPE_CONFIG = {
   subtitle: `FLEX Time [12/11/26]`, // EDIT (optional)
   kicker: `Rancho MATHCOUNTS`,      // shown with the subtitle (start screen) and under the title (projector)
 
-  // Where students go. Shown on the projector page (/cheese/projector).
-  // They first go to the attendance app at the hello page, when they're then redirected to the cheese page.
-  siteUrl: `mc.uhsmathclub.org/hello`,                         // EDIT
-  // The day code for the attendance app, shown big on the projector.
-  // Type the same code into Dashboard!B1 in the spreadsheet.
-  checkinCode: `CHEZ`,                                          // EDIT
+  // Where students go. Shown big on the projector page (/cheese/projector).
+  siteUrl: `mc.uhsmathclub.org/cheese`,                         // EDIT
+  // (optional) a code shown next to the address on the projector, like
+  // checkinCode: `CHEZ`, if students first check in somewhere with a code.
 
   timeLimitMinutes: 20,   // countdown shown at the top (students can keep going after it hits 0)
   cooldownSeconds: 15,    // after a wrong answer, that keypad locks for this many seconds (stops guessing)
@@ -82,7 +80,7 @@ window.ESCAPE_CONFIG = {
       `Groups of 2 or 3, one device per group. Pick a group name and type everyone's names.`,
       `Every group gets different numbers, so copying another group's answers won't work :)`,
       `Use the clues to open the front doors and get Brandon C. out.`,
-      `When you finish, enter your time in the attendance app!`,
+      `When you finish, comment your time and code on Timothy's Google Classroom announcement!`,
     ],
   },
 
@@ -265,7 +263,7 @@ window.ESCAPE_CONFIG = {
   finish: {
     heading: `YOU FINISHED!`,
     text: `Brandon escaped the Cheesecake Factory :))) No one suspects anything.`,
-    submitText: `Go back to the attendance app (<a href="https://mc.uhsmathclub.org/hello/" target="_blank">mc.uhsmathclub.org/hello/</a>) and enter your time and code.`,
+    submitText: `Comment on Timothy's announcement in <a href="https://classroom.google.com/" target="_blank">Google Classroom</a> with your group name, time and code.`,
     screenshotHow: `Remember to stay quiet afterward! Be respectful of other teams :)`,
   },
 
@@ -283,13 +281,12 @@ window.ESCAPE_CONFIG = {
   // The title, kicker, site URL and time limit come from the top of this file.
   // ---------------------------------------------------------------
   projector: {
-    goTo: `Check in at`,
-    codeLabel: `with the code`,      // reads as one sentence: "Check in at … with the code …"
+    goTo: `Go to`,
+    codeLabel: `with the code`,      // only used if checkinCode is set above
     steps: [
       `Get in groups of 2 or 3. <b>One device per group.</b>`,
-      `Check in with the code above. It'll send you to the escape room.`,
       `Solve the clues and let Brandon C. out.`,
-      `Go back to the attendance app and enter your time and code.`,
+      `Once you escape, comment your time and code on Timothy's Google Classroom announcement.`,
     ],
   },
 
