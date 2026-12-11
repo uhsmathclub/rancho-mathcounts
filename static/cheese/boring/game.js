@@ -133,6 +133,9 @@
     "tableFinished": "Finished",
     "tableCode": "Code",
     "lastStep": "Last step:",
+    "copyButton": "Copy results",
+    "copyDone": "Copied! Paste it into your comment.",
+    "copyFailed": "Couldn't copy. Type your time and code into the comment instead.",
     "resetTitle": "Reset this device?",
     "resetText": "This erases {group}'s progress on this device so a new group can start. If you just finished, take your screenshot first!",
     "resetThisGroup": "this group",
@@ -596,10 +599,47 @@
       '<div class="finish-side">' +
       (DOOR.solvedText ? phoneLine(DOOR.solvedText) : "") +
       '<div class="submit-box"><b>' + T("lastStep") + "</b> " + (f.submitText || "") +
+      '<div class="copy-row"><button class="btn" type="button" id="copyResults">' + T("copyButton") + "</button>" +
+      '<span class="copy-status" id="copyStatus" role="status"></span></div>' +
       (f.screenshotHow ? '<div class="keys"><span>' + f.screenshotHow + "</span></div>" : "") + "</div>" +
       "</div></div>" +
       "</section>";
 
+    // Everything in the table as plain text, ready to paste into a comment.
+    var penalty = HINT_PENALTY_MS && totalHints() ? stripTags(T("tablePenalty", { seconds: Math.round(totalHints() * HINT_PENALTY_MS / 1000) })) : "";
+    var results = [
+      stripTags(C.title || "") + (TEST ? " (TEST, doesn't count)" : ""),
+      stripTags(T("tableGroup")) + ": " + g.name,
+      stripTags(T("tableMembers")) + ": " + g.members.join(", "),
+      stripTags(T("tableTime")) + ": " + L.formatTime(ms),
+      stripTags(T("tableHints")) + ": " + totalHints() + penalty,
+      stripTags(T("tableWrong")) + ": " + totalWrong(),
+      stripTags(T("tableFinished")) + ": " + fmtClock(state.finishedAt),
+      stripTags(T("tableCode")) + ": " + code
+    ].join("\n");
+
+    document.getElementById("copyResults").addEventListener("click", function () {
+      var status = document.getElementById("copyStatus");
+      function done(ok) { status.innerHTML = ok ? T("copyDone") : T("copyFailed"); }
+      function fallback() {
+        // Older Chromebooks, or a page opened without https: select a hidden copy instead.
+        var box = document.createElement("textarea");
+        box.value = results;
+        box.setAttribute("readonly", "");
+        box.style.position = "fixed"; box.style.opacity = "0";
+        document.body.appendChild(box);
+        box.select();
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        document.body.removeChild(box);
+        done(ok);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(results).then(function () { done(true); }, fallback);
+      } else {
+        fallback();
+      }
+    });
   }
 
   // ------------------------------------------------------------------

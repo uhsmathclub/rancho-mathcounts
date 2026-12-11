@@ -263,7 +263,7 @@ window.ESCAPE_CONFIG = {
   finish: {
     heading: `YOU FINISHED!`,
     text: `Brandon escaped the Cheesecake Factory :))) No one suspects anything.`,
-    submitText: `Comment on Timothy's announcement in <a href="https://classroom.google.com/" target="_blank">Google Classroom</a> with your group name, time and code.`,
+    submitText: `Copy your results and paste them in a comment on Timothy's announcement in <a href="https://classroom.google.com/" target="_blank">Google Classroom</a>.`,
     screenshotHow: `Remember to stay quiet afterward! Be respectful of other teams :)`,
   },
 
@@ -356,6 +356,9 @@ window.ESCAPE_CONFIG = {
     tableFinished: `Finished`,
     tableCode: `Code`,
     lastStep: `Last step:`,
+    copyButton: `Copy results`,
+    copyDone: `Copied! Paste it into your comment.`,
+    copyFailed: `Couldn't copy. Type your time and code into the comment instead.`,
 
     // Reset. There's no button for it on the page anymore; an organizer can
     // still open the game with #reset at the end of the address.

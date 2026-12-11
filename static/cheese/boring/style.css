@@ -200,6 +200,11 @@ a.room-card:hover { border-color: var(--ink); }
 .finish-code { font-family: var(--font-mono); font-size: 22px; letter-spacing: 0.12em; }
 .submit-box { background: var(--note); border: 1px solid var(--note-edge); padding: 12px 14px; font-size: 16px; }
 .submit-box a { font-weight: 600; }
+.copy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
+.copy-status { font-weight: 600; }
+/* Gold would vanish on the sticky note; the note's button is ink. */
+.copy-row .btn { background: var(--ink); color: var(--page); }
+.copy-row .btn:hover { background: #1c3660; }
 .keys { margin-top: 8px; font-size: 15px; }
 @media (max-width: 760px) {
   .finish-row { grid-template-columns: 1fr; }

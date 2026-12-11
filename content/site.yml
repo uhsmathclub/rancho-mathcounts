@@ -8,9 +8,10 @@
 # report that check-in is unreachable.
 apps_script_url: "https://script.google.com/a/macros/iusd.org/s/AKfycbyGusCXDx4l3Pzr7BZOlu_YJ07trDyvKrTs26lr5Z55-IWoCncS2dvjaXxlbm8jtVNz5Q/exec"
 
-# true: /hello just sends students to the Apps Script's own check-in page
-# (the URL above). Use this while the district only lets signed-in IUSD
-# accounts reach the Apps Script: students are signed in on their
-# Chromebooks, but /hello's own check-in form is not, so it can't connect.
-# false: /hello shows its own check-in form again.
-hello_redirect: false
+# What /hello shows:
+#   form      its own check-in form (needs the Apps Script reachable from
+#             students' devices without signing in)
+#   redirect  sends students to the Apps Script's own page (apps_script_url),
+#             which works on devices signed in to an IUSD account
+#   off       nothing: just the site's header and footer
+hello_mode: off

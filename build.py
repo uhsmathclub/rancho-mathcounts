@@ -326,6 +326,14 @@ def main() -> int:
     tryouts_meta, tryouts_body = load_tryouts()
 
     endpoint = (site.get("apps_script_url") or "").strip()
+    hello_mode = site.get("hello_mode", "form")
+    if hello_mode is False:  # YAML reads a bare  off  as false
+        hello_mode = "off"
+    hello_mode = str(hello_mode or "form").strip()
+    if hello_mode not in ("form", "redirect", "off"):
+        raise SystemExit(f"site.yml: hello_mode is {hello_mode!r}; use form, redirect or off")
+    if hello_mode == "redirect" and not endpoint:
+        raise SystemExit("site.yml: hello_mode is redirect but apps_script_url is empty")
     if not endpoint:
         print("  ! site.yml has no apps_script_url - /hello will not work")
 
@@ -374,7 +382,7 @@ def main() -> int:
             "page": "hello",
             "noindex": True,
             "endpoint": endpoint,
-            "redirect": bool(site.get("hello_redirect")) and bool(endpoint),
+            "mode": hello_mode,
         }),
         ("404.html", "404.html", {
             "title": "Page Not Found — Rancho MATHCOUNTS",
