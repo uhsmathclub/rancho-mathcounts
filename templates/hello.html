@@ -100,6 +100,7 @@
       data-template-ko="{name}님, 안녕하세요!"></h1>
     <div class="result__line" id="result-line" hidden></div>
     <div id="personal-message"></div>
+    <p class="error" id="result-error" role="status" aria-live="polite"></p>
   </div>
 
   {# ---------- message bank ----------
@@ -123,6 +124,12 @@
       data-ko="체크인 중…">Checking you in…</span>
     <span data-key="busy" data-zh="现在签到的人太多了。请稍后再试。"
       data-ko="지금 체크인하는 사람이 너무 많아요. 잠시 후 다시 시도하세요.">Too many people are checking in at once. Try again in a moment.</span>
+    <span data-key="no-key" data-zh="请通过教练给你的链接打开签到页面。"
+      data-ko="코치가 준 링크로 체크인 페이지를 여세요.">Open check-in from the link your coach gave you.</span>
+    <span data-key="closed" data-zh="签到现在还没有开放。请告知教练。"
+      data-ko="지금은 체크인이 열려 있지 않아요. 코치에게 알려 주세요.">Check-in isn't open right now. Tell a coach.</span>
+    <span data-key="save-failed" data-zh="出了点问题。请告知教练。"
+      data-ko="문제가 생겼어요. 코치에게 알려 주세요.">Something went wrong. Please tell a coach.</span>
     <span data-key="answer-missing" data-zh="请回答所有标有 * 的问题。"
       data-ko="* 표시가 있는 질문에는 모두 답하세요.">Answer every question marked with *.</span>
     <span data-key="answer-number" data-zh="请输入所示范围内的数字。"
@@ -145,6 +152,11 @@
 {% if mode == "off" %}
 {% elif mode == "redirect" %}
 <script>location.replace({{ endpoint | tojson }});</script>
+{% elif mode == "static" %}
+{# The check-in "Build GitHub" published (content/checkin.json); see hello.js. #}
+<script>window.MC_BUNDLE = "/hello/checkin.json";</script>
+<script src="/form.js"></script>
+<script src="/hello.js"></script>
 {% else %}
 <script>window.MC_ENDPOINT = {{ endpoint | tojson }};</script>
 <script src="/form.js"></script>

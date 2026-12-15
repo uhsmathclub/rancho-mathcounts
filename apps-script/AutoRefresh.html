@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <style>
+    body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #132749; margin: 12px; }
+    p { margin: 0 0 12px; }
+    label { display: block; margin: 0 0 10px; font-weight: 600; }
+    input { font: inherit; display: block; margin-top: 4px; padding: 6px 8px; width: 9rem; border: 1px solid #aeb6c6; border-radius: 4px; }
+    .row { display: flex; gap: 8px; margin: 14px 0; }
+    button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 4px; border: 1px solid #132749; background: #fff; color: #132749; cursor: pointer; }
+    button.go { background: #fdb717; border-color: #fdb717; }
+    #status { font-weight: 600; }
+    #status.bad { color: #a3281e; }
+    ol { padding-left: 1.2em; margin: 8px 0 0; color: #4f5b75; }
+    li { margin-bottom: 2px; }
+  </style>
+</head>
+<body>
+  <p>Pulls check-ins from mc.uhsmathclub.org/hello into the Dashboard. Keep this panel open while it runs.</p>
+
+  <label>Start at <input type="time" id="start"></label>
+  <label>Keep going for (minutes, up to <?= maxMinutes ?>) <input type="number" id="minutes" min="1" max="<?= maxMinutes ?>" value="60"></label>
+  <label>Check every (seconds, at least <?= minSeconds ?>) <input type="number" id="seconds" min="<?= minSeconds ?>" value="30"></label>
+
+  <div class="row">
+    <button class="go" type="button" id="toggle">Start</button>
+    <button type="button" id="now">Refresh now</button>
+  </div>
+
+  <p id="status" role="status">Not running.</p>
+  <ol id="log" reversed></ol>
+
+  <script>
+    (function () {
+      var MAX_MINUTES = <?= maxMinutes ?>, MIN_SECONDS = <?= minSeconds ?>;
+      var startBox = document.getElementById("start");
+      var minutesBox = document.getElementById("minutes");
+      var secondsBox = document.getElementById("seconds");
+      var toggle = document.getElementById("toggle");
+      var status = document.getElementById("status");
+      var log = document.getElementById("log");
+      var timer = null, running = false, busy = false, startAt = 0, endAt = 0, every = 30000;
+
+      function pad(n) { return (n < 10 ? "0" : "") + n; }
+      function clock(t) {
+        var d = new Date(t), h = d.getHours();
+        return (h % 12 || 12) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()) + (h < 12 ? " AM" : " PM");
+      }
+      var now = new Date();
+      startBox.value = pad(now.getHours()) + ":" + pad(now.getMinutes());
+
+      function say(text, bad) { status.textContent = text; status.className = bad ? "bad" : ""; }
+      function note(text) {
+        var item = document.createElement("li");
+        item.textContent = clock(Date.now()) + " · " + text;
+        log.insertBefore(item, log.firstChild);
+        while (log.children.length > 40) log.removeChild(log.lastChild);
+      }
+
+      function refresh(then) {
+        if (busy) { if (then) then(); return; }
+        busy = true;
+        google.script.run
+          .withSuccessHandler(function (r) {
+            busy = false;
+            if (!r || !r.ok) note("Problem: " + (r && r.error || "no answer"));
+            else note((r.imported === 1 ? "1 check-in" : r.imported + " check-ins") +
+              (r.unknown ? " (" + r.unknown + " with an ID not in column B)" : ""));
+            if (then) then();
+          })
+          .withFailureHandler(function (e) {
+            busy = false;
+            note("Problem: " + (e && e.message || e));
+            if (then) then();
+          })
+          .syncTurso();
+      }
+
+      function tick() {
+        if (!running) return;
+        var t = Date.now();
+        if (t < startAt) {
+          say("Starts at " + clock(startAt) + ".");
+          timer = setTimeout(tick, Math.min(startAt - t, 15000));
+          return;
+        }
+        if (t >= endAt) { stop("Finished at " + clock(endAt) + "."); return; }
+        say("Running until " + clock(endAt) + ", every " + every / 1000 + " seconds.");
+        refresh(function () { if (running) timer = setTimeout(tick, every); });
+      }
+
+      function stop(message) {
+        running = false;
+        clearTimeout(timer);
+        toggle.textContent = "Start";
+        say(message || "Stopped.");
+      }
+
+      toggle.addEventListener("click", function () {
+        if (running) { stop(); return; }
+        var parts = (startBox.value || "").split(":");
+        var start = new Date();
+        if (parts.length === 2) start.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+        startAt = Math.max(start.getTime(), Date.now());
+        var minutes = Math.min(Math.max(Number(minutesBox.value) || 60, 1), MAX_MINUTES);
+        var seconds = Math.max(Number(secondsBox.value) || 30, MIN_SECONDS);
+        minutesBox.value = minutes;
+        secondsBox.value = seconds;
+        endAt = startAt + minutes * 60000;
+        every = seconds * 1000;
+        running = true;
+        toggle.textContent = "Stop";
+        tick();
+      });
+
+      document.getElementById("now").addEventListener("click", function () { refresh(); });
+    })();
+  </script>
+</body>
+</html>

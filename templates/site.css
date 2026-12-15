@@ -292,11 +292,13 @@ a { color: inherit; }
   font-size: var(--text-lg);
 }
 
-.announce p { margin: 0; max-width: var(--measure); }
+.announce p { margin-block: 0; max-width: var(--measure); }
 
 /* A coach's blank line makes a second paragraph; give it room. */
-.announce > * + * { margin-top: 1rem; }
-.announce > :first-child { margin-top: 0; }
+/* :not(:first-child) outranks `.announce p` above, so text written after a
+   question (
+ in C1) gets its space instead of sitting against it. */
+.announce > :not(:first-child) { margin-top: 1rem; }
 
 /* ---------- statistics ---------- */
 .stats {
@@ -604,8 +606,8 @@ figure picture { display: block; }
 /* ---------- questions in the day announcement ----------
    Built by form.js from the <input> tags a coach writes into C1. They sit
    inside .announce, so they are sized down from its --text-lg. */
-.announce .ask { margin-top: 1.5rem; }
-.announce .ask:first-child { margin-top: 0; }
+.announce > .ask:not(:first-child),
+.announce > .ask + * { margin-top: 1.5rem; }
 
 .checkin .ask__body { border: 0; padding: 0; margin: 0; min-width: 0; font-size: var(--text-base); }
 

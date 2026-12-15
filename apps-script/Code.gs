@@ -1,9 +1,14 @@
 /**
  * Rancho MATHCOUNTS check-in.
  *
- * Two front ends share the handlers below:
- *   - mc.uhsmathclub.org/hello  ->  doPost(), JSON over a public web app
- *   - this script's own web app ->  doGet() + google.script.run, the fallback
+ * Three ways in:
+ *   - mc.uhsmathclub.org/hello  ->  a file published by "Build GitHub";
+ *                                  check-ins go to Turso and "Auto refresh"
+ *                                  pulls them in (see "Fast check-in")
+ *   - this script's own web app ->  doGet() + google.script.run, for
+ *                                  devices signed in to an IUSD account
+ *   - doPost(), JSON            ->  the old /hello transport; the district
+ *                                  now blocks it for signed-out requests
  *
  * Sheet layout (fixed — see SKILL.md):
  *   Dashboard   B1 day code, C1 announcement; from row 3:
@@ -51,8 +56,7 @@ var PROBLEM_FILL = "#f4cccc";
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu("MATHCOUNTS")
-    .addItem("New day", "newDay")
-    .addItem("New code only", "newCodeOnly")
+    .addItem("Reset", "newDay")
     .addItem("New attendance column", "newAttendanceColumn")
     .addSeparator()
     .addItem("Evaluate template", "evaluateTemplate")
@@ -61,6 +65,11 @@ function onOpen() {
     .addSeparator()
     .addItem("Check code and announcement", "checkDashboard")
     .addItem("Clear announcement answers", "clearAnswers")
+    .addSeparator()
+    .addItem("Build GitHub", "buildGitHub")
+    .addItem("Auto refresh", "openAutoRefresh")
+    .addItem("Check-in link", "showCheckinLink")
+    .addItem("Connect GitHub and Turso…", "connectServices")
     .addToUi();
 }
 
@@ -80,9 +89,9 @@ function onEdit(e) {
 }
 
 /**
- * Start a meeting: roll a new code, clear the day's columns, un-bold the
- * names. Attendance columns are added by hand — the formulas there read the
- * Log, so nothing in this script needs to touch that sheet.
+ * Menu "Reset": start a meeting. Roll a new code, clear the day's columns,
+ * un-bold the names. Attendance columns are added by hand — the formulas
+ * there read the Log, so nothing in this script needs to touch that sheet.
  */
 function newDay() {
   var sheet = SS.getSheetByName(DASHBOARD);
@@ -97,11 +106,8 @@ function newDay() {
   }
 
   rollCode_();
-}
-
-/** Re-roll the code mid-meeting without clearing anything. */
-function newCodeOnly() {
-  rollCode_();
+  // The published check-in still has the old code until it is rebuilt.
+  SS.toast("New code in B1. Run MATHCOUNTS > Build GitHub so /hello accepts it.", "Reset", 10);
 }
 
 function rollCode_() {
@@ -245,32 +251,7 @@ function checkIn(code, id, message, leaving, answers) {
     var writes = planAnswers_(fields, digitsOnly_(id), answers);
     if (!writes) return { ok: false, error: "answers" };
 
-    var now = new Date();
-    var name = sheet.getRange(row, 1).getDisplayValue();
-    var response = String(message === null || message === undefined ? "" : message);
-    var leavingText = String(leaving === null || leaving === undefined ? "" : leaving);
-
-    // A second check-in overwrites the first. Push whatever E and F already
-    // held into their notes so a coach can still see that the student said
-    // they were leaving early, even after the answer was replaced.
-    var previousStamp = sheet.getRange(row, 3).getDisplayValue();
-    archiveCell_(sheet.getRange(row, 5), previousStamp);
-    archiveCell_(sheet.getRange(row, 6), previousStamp);
-
-    sheet.getRange(row, 1).setFontWeight("bold");
-    sheet.getRange(row, 3).setValue(now).setNumberFormat(STAMP_FORMAT);
-    sheet.getRange(row, 5).setValue(asText_(response));
-    sheet.getRange(row, 6).setValue(leavingText);
-    writeAnswers_(sheet, row, writes, previousStamp);
-
-    // Log!B must be a real Date: the Attendance formulas compare INT() of it
-    // against INT() of the date in row 1, and a text timestamp never matches.
-    var log = SS.getSheetByName(LOG);
-    var entry = [name, now, asText_(response)];
-    if (writes.length) entry.push(asText_(summarizeWrites_(writes)));
-    log.appendRow(entry);
-    log.getRange(log.getLastRow(), 2).setNumberFormat(STAMP_FORMAT);
-
+    var name = recordCheckIn_(sheet, row, writes, message, leaving, new Date());
     return {
       ok: true,
       name: firstName_(name),
@@ -279,6 +260,39 @@ function checkIn(code, id, message, leaving, answers) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Write one check-in into the Dashboard and the Log. Shared by checkIn()
+ * (the web app, live) and syncTurso() (the website, imported later). The
+ * caller holds the script lock. Returns the student's full name.
+ */
+function recordCheckIn_(sheet, row, writes, message, leaving, when) {
+  var name = sheet.getRange(row, 1).getDisplayValue();
+  var response = String(message === null || message === undefined ? "" : message);
+  var leavingText = String(leaving === null || leaving === undefined ? "" : leaving);
+
+  // A second check-in overwrites the first. Push whatever E and F already
+  // held into their notes so a coach can still see that the student said
+  // they were leaving early, even after the answer was replaced.
+  var previousStamp = sheet.getRange(row, 3).getDisplayValue();
+  archiveCell_(sheet.getRange(row, 5), previousStamp);
+  archiveCell_(sheet.getRange(row, 6), previousStamp);
+
+  sheet.getRange(row, 1).setFontWeight("bold");
+  sheet.getRange(row, 3).setValue(when).setNumberFormat(STAMP_FORMAT);
+  sheet.getRange(row, 5).setValue(asText_(response));
+  sheet.getRange(row, 6).setValue(leavingText);
+  writeAnswers_(sheet, row, writes, previousStamp);
+
+  // Log!B must be a real Date: the Attendance formulas compare INT() of it
+  // against INT() of the date in row 1, and a text timestamp never matches.
+  var log = SS.getSheetByName(LOG);
+  var entry = [name, when, asText_(response)];
+  if (writes.length) entry.push(asText_(summarizeWrites_(writes)));
+  log.appendRow(entry);
+  log.getRange(log.getLastRow(), 2).setNumberFormat(STAMP_FORMAT);
+  return name;
 }
 
 /**
@@ -822,16 +836,21 @@ function applyStyle_(builder, style, start, end) {
 /** The personal message, expanded on the fly if the cell was never run. */
 function renderMessage_(sheet, row) {
   var cell = sheet.getRange(row, MESSAGE_COL);
-  var rich = cell.getRichTextValues()[0][0];
+  var lastColumn = sheet.getLastColumn();
+  return renderMessageFrom_(
+    cell.getRichTextValues()[0][0],
+    cell.getNote(),
+    sheet.getRange(row, 1, 1, lastColumn).getDisplayValues()[0],
+    lastColumn
+  );
+}
+
+/** The same, from values already read, so Build GitHub can do every row in one read. */
+function renderMessageFrom_(rich, note, values, lastColumn) {
   var text = rich ? rich.getText() : "";
   if (!text) return "";
-
-  if (hasTemplateMarkup_(text)) {
-    var lastColumn = sheet.getLastColumn();
-    var values = sheet.getRange(row, 1, 1, lastColumn).getDisplayValues()[0];
-    if (!isOutputOf_(text, cell.getNote(), values, lastColumn)) {
-      rich = buildRichText_(expandTokens_(text, values, lastColumn), true);
-    }
+  if (hasTemplateMarkup_(text) && !isOutputOf_(text, note, values, lastColumn)) {
+    rich = buildRichText_(expandTokens_(text, values, lastColumn), true);
   }
   return richToHtml_(rich);
 }
@@ -1445,15 +1464,22 @@ function stepFits_(n, step, base) {
 /**
  * Every write the answers call for, or null if any answer is missing or
  * out of bounds. Questions not meant for this ID are skipped entirely.
+ *
+ * lenient: skip a bad answer instead of refusing the lot. A check-in that
+ * arrives from Turso already happened; the student can't be asked again,
+ * and attendance matters more than one answer that no longer fits C1.
  */
-function planAnswers_(fields, id, answers) {
+function planAnswers_(fields, id, answers, lenient) {
   answers = answers && typeof answers === "object" ? answers : {};
   var writes = [];
   for (var f = 0; f < fields.length; f++) {
     var field = fields[f];
     if (field.only && field.only.indexOf(id) < 0) continue;
     var planned = answerWrites_(field, answers);
-    if (!planned) return null;
+    if (!planned) {
+      if (lenient) continue;
+      return null;
+    }
     writes = writes.concat(planned);
   }
   return writes;
@@ -1580,7 +1606,7 @@ function summarizeWrites_(writes) {
 /** Problems with B1 as students will meet them: a code they cannot type. */
 function codeProblems_(raw) {
   var shown = String(raw === null || raw === undefined ? "" : raw).trim();
-  if (!shown) return [problem_("error", "B1 is empty, so nobody can check in. Use New code only.")];
+  if (!shown) return [problem_("error", "B1 is empty, so nobody can check in. Use MATHCOUNTS > Reset.")];
 
   var problems = [];
   var untypable = [];
@@ -1821,6 +1847,428 @@ function clearAnswers() {
   list.clearContent();
   list.clearNote();
   if (colorCols.length) sheet.getRangeList(colorCols.map(block)).setBackground(null);
+}
+
+
+/* ======================================================================
+ * Fast check-in: Build GitHub and Turso
+ *
+ * The district only lets signed-in IUSD accounts reach this script, and
+ * mc.uhsmathclub.org/hello can never be signed in. So /hello no longer
+ * asks the script anything. "Build GitHub" publishes everything the page
+ * needs as one encrypted file, students' check-ins go to a Turso database,
+ * and "Auto refresh" pulls them back into the Dashboard.
+ *
+ *   content/checkin.json, served at /hello/checkin.json
+ *     gate      the announcement, its questions, and the Turso address with
+ *               the students' insert-only token, locked with a day key
+ *               derived from the link key (in the bit.ly link) and B1's code
+ *     students  per student: first name, personal message, data-only
+ *               questions; each locked with a key derived from the day key
+ *               and that student's ID, and filed under a tag derived the
+ *               same way, so the file lists no names and no IDs
+ *
+ * Only HMAC-SHA256 is used, because both Apps Script (Utilities) and
+ * browsers (WebCrypto) have it built in:
+ *   dayKey  = PBKDF2(linkKey ":" code, salt, DAY_ITERATIONS)
+ *   student = PBKDF2(dayKey, "student:" id, STUDENT_ITERATIONS)
+ *   enc, mac, tag = HMAC(secret, "enc" | "mac" | "tag")
+ *   box     = plaintext XOR HMAC(enc, nonce || block number), sealed
+ *             with HMAC(mac, nonce || ciphertext)
+ *
+ * What this does and doesn't buy, stated plainly. Anyone with the link and
+ * today's code can open the gate, which is why its token can only add rows
+ * to one table. Someone determined, holding the link, could brute-force a
+ * four-character code offline in minutes to hours; PBKDF2 makes casual
+ * guessing pointless, not impossible. A student's record needs that
+ * student's ID, and a billion IDs at 1,000 iterations each is out of reach.
+ * ==================================================================== */
+
+var GITHUB_REPO = "uhsmathclub/rancho-mathcounts";
+var GITHUB_BRANCH = "main";
+var GITHUB_PATH = "content/checkin.json";
+var HELLO_URL = "https://mc.uhsmathclub.org/hello";
+var TURSO_DEFAULT_URL = "https://rancho-mathcounts-uhsmathclub.aws-us-west-2.turso.io";
+var DAY_ITERATIONS = 20000;
+var STUDENT_ITERATIONS = 1000;
+var MAX_REFRESH_MINUTES = 120;
+var MIN_REFRESH_SECONDS = 20;
+var BUILD_WARNING = "Changes here won't reach mc.uhsmathclub.org/hello until you run " +
+  "MATHCOUNTS > Build GitHub again. This warning goes away at midnight.";
+
+
+/* ---------- settings (Project Settings > Script properties) ---------- */
+
+function setting_(name) {
+  return String(PropertiesService.getScriptProperties().getProperty(name) || "").trim();
+}
+
+function tursoUrl_() {
+  return (setting_("TURSO_URL") || TURSO_DEFAULT_URL).replace(/^libsql:\/\//, "https://").replace(/\/+$/, "");
+}
+
+/** Menu: store the tokens as script properties, never in the code. */
+function connectServices() {
+  var ui = SpreadsheetApp.getUi();
+  var store = PropertiesService.getScriptProperties();
+  var items = [
+    ["GITHUB_TOKEN", "GitHub token: a fine-grained token with Contents: Read and write on " +
+      GITHUB_REPO + " only."],
+    ["TURSO_TOKEN", "Turso token for this script (full access). It stays here and is never published."],
+    ["TURSO_STUDENT_TOKEN", "Turso token for students, which can only add check-ins:\n" +
+      "turso db tokens create rancho-mathcounts -p checkins:data_add\n" +
+      "It is published inside the encrypted check-in, so never paste the full-access token here."]
+  ];
+  for (var i = 0; i < items.length; i++) {
+    var status = setting_(items[i][0]) ? "Saved already. Leave blank to keep it." : "Not saved yet.";
+    var answer = ui.prompt("Connect GitHub and Turso (" + (i + 1) + " of " + items.length + ")",
+      items[i][1] + "\n\n" + status, ui.ButtonSet.OK_CANCEL);
+    if (answer.getSelectedButton() !== ui.Button.OK) return;
+    var value = answer.getResponseText().trim();
+    if (value) store.setProperty(items[i][0], value);
+  }
+  ui.alert("Saved. Run MATHCOUNTS > Build GitHub to publish today's check-in.");
+}
+
+
+/* ---------- the link ---------- */
+
+/** One random key, made once. It lives in the bit.ly link and never changes on its own. */
+function linkKey_() {
+  var key = setting_("LINK_KEY");
+  if (!key) {
+    key = b64url_(randomBytes_(16));
+    PropertiesService.getScriptProperties().setProperty("LINK_KEY", key);
+  }
+  return key;
+}
+
+function showCheckinLink() {
+  SpreadsheetApp.getUi().alert("Check-in link",
+    "Shorten this with bit.ly once and reuse it every meeting:\n\n" +
+    HELLO_URL + "#key=" + linkKey_() + "\n\n" +
+    "Students still need the code from B1, which changes every Reset. If the link " +
+    "ever leaks, delete LINK_KEY under Project Settings > Script properties, run " +
+    "Build GitHub, and make a new bit.ly.",
+    SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+
+/* ---------- bytes and keys ---------- */
+
+function utf8_(text) {
+  return Utilities.newBlob(String(text)).getBytes();
+}
+
+function signed_(b) {
+  return b > 127 ? b - 256 : b;
+}
+
+function be32_(n) {
+  return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].map(signed_);
+}
+
+function randomBytes_(count) {
+  var out = [];
+  while (out.length < count) {
+    out = out.concat(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+      Utilities.getUuid() + ":" + Math.random() + ":" + new Date().getTime()));
+  }
+  return out.slice(0, count);
+}
+
+function b64_(bytes) {
+  return Utilities.base64Encode(bytes);
+}
+
+function b64url_(bytes) {
+  return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, "");
+}
+
+function hmac_(key, data) {
+  return Utilities.computeHmacSha256Signature(data, key);
+}
+
+/** PBKDF2-HMAC-SHA256, one 32-byte block: what WebCrypto's deriveBits(…, 256) gives. */
+function pbkdf2_(password, salt, iterations) {
+  var u = hmac_(password, salt.concat(be32_(1)));
+  var t = u.slice();
+  for (var i = 1; i < iterations; i++) {
+    u = hmac_(password, u);
+    for (var k = 0; k < t.length; k++) t[k] ^= u[k];
+  }
+  return t;
+}
+
+function keysFrom_(secret) {
+  return {
+    enc: hmac_(secret, utf8_("enc")),
+    mac: hmac_(secret, utf8_("mac")),
+    tag: b64url_(hmac_(secret, utf8_("tag")).slice(0, 16))
+  };
+}
+
+/** Encrypt text into { n: nonce, c: ciphertext, t: tag }, all base64. */
+function seal_(keys, text) {
+  var data = utf8_(text);
+  var nonce = randomBytes_(16);
+  var out = [];
+  for (var block = 0; block * 32 < data.length; block++) {
+    var stream = hmac_(keys.enc, nonce.concat(be32_(block)));
+    for (var k = 0; k < 32 && block * 32 + k < data.length; k++) {
+      out.push(data[block * 32 + k] ^ stream[k]);
+    }
+  }
+  return { n: b64_(nonce), c: b64_(out), t: b64_(hmac_(keys.mac, nonce.concat(out))) };
+}
+
+/** Midnight at the end of today, Los Angeles time. */
+function nextMidnight_(now) {
+  var parts = Utilities.formatDate(now, TIMEZONE, "yyyy MM dd Z").split(" ");
+  var offset = Number(parts[3].slice(0, 3)) * 60 + (parts[3].charAt(0) === "-" ? -1 : 1) * Number(parts[3].slice(3));
+  var startOfToday = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) - offset * 60000;
+  return new Date(startOfToday + 24 * 3600 * 1000);
+}
+
+
+/* ---------- Build GitHub ---------- */
+
+/** Everything /hello needs for today, encrypted. */
+function buildBundle_(sheet) {
+  var code = normalizeCode_(sheet.getRange(CODE_CELL).getDisplayValue());
+  var salt = randomBytes_(16);
+  var dayKey = pbkdf2_(utf8_(linkKey_() + ":" + code), salt, DAY_ITERATIONS);
+  var announcement = readAnnouncement_(sheet);
+
+  var gate = {
+    build: Utilities.getUuid().slice(0, 8),
+    expires: nextMidnight_(new Date()).getTime(),
+    announcement: announcement.html,
+    fields: announcement.fields.map(function (field) {
+      return field.only ? { i: field.i, restricted: true } : publicField_(field);
+    }),
+    turso: { url: tursoUrl_(), token: setting_("TURSO_STUDENT_TOKEN") }
+  };
+
+  var students = {};
+  var lastRow = sheet.getLastRow();
+  if (lastRow >= FIRST_STUDENT_ROW) {
+    var count = lastRow - FIRST_STUDENT_ROW + 1;
+    var lastColumn = sheet.getLastColumn();
+    var values = sheet.getRange(FIRST_STUDENT_ROW, 1, count, lastColumn).getDisplayValues();
+    var messages = sheet.getRange(FIRST_STUDENT_ROW, MESSAGE_COL, count, 1);
+    var rich = messages.getRichTextValues();
+    var notes = messages.getNotes();
+
+    for (var r = 0; r < count; r++) {
+      var id = digitsOnly_(values[r][1]);
+      if (!id) continue; // spacer row
+      var secret = pbkdf2_(dayKey, utf8_("student:" + id), STUDENT_ITERATIONS);
+      var keys = keysFrom_(secret);
+      students[keys.tag] = seal_(keys, JSON.stringify({
+        name: firstName_(values[r][0]),
+        message: renderMessageFrom_(rich[r][0], notes[r][0], values[r], lastColumn),
+        fields: announcement.fields
+          .filter(function (field) { return field.only && field.only.indexOf(id) > -1; })
+          .map(publicField_)
+      }));
+    }
+  }
+
+  // Sorted by tag, so the file's order says nothing about the roster's.
+  var sorted = {};
+  Object.keys(students).sort().forEach(function (tag) { sorted[tag] = students[tag]; });
+
+  return {
+    v: 1,
+    built: new Date().toISOString(),
+    salt: b64_(salt),
+    iterations: DAY_ITERATIONS,
+    studentIterations: STUDENT_ITERATIONS,
+    gate: seal_(keysFrom_(dayKey), JSON.stringify(gate)),
+    students: sorted
+  };
+}
+
+/** Commit the file through the GitHub contents API. The push rebuilds the site. */
+function publishToGitHub_(text) {
+  var api = "https://api.github.com/repos/" + GITHUB_REPO + "/contents/" + GITHUB_PATH;
+  var headers = {
+    Authorization: "Bearer " + setting_("GITHUB_TOKEN"),
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+
+  var current = UrlFetchApp.fetch(api + "?ref=" + GITHUB_BRANCH, { headers: headers, muteHttpExceptions: true });
+  var sha = null;
+  if (current.getResponseCode() === 200) {
+    sha = JSON.parse(current.getContentText()).sha;
+  } else if (current.getResponseCode() !== 404) {
+    throw new Error("GitHub answered " + current.getResponseCode() + ". Check the GitHub token.");
+  }
+
+  var body = {
+    message: "Check-in data from Build GitHub",
+    content: Utilities.base64Encode(text, Utilities.Charset.UTF_8),
+    branch: GITHUB_BRANCH
+  };
+  if (sha) body.sha = sha;
+  var put = UrlFetchApp.fetch(api, {
+    method: "put",
+    contentType: "application/json",
+    headers: headers,
+    payload: JSON.stringify(body),
+    muteHttpExceptions: true
+  });
+  if (put.getResponseCode() >= 300) {
+    throw new Error("GitHub answered " + put.getResponseCode() + " when saving. Check the GitHub token.");
+  }
+}
+
+/** Menu: publish today's check-in, then open Auto refresh. */
+function buildGitHub() {
+  var ui = SpreadsheetApp.getUi();
+  var missing = ["GITHUB_TOKEN", "TURSO_TOKEN", "TURSO_STUDENT_TOKEN"].filter(function (name) { return !setting_(name); });
+  if (missing.length) {
+    ui.alert("Build GitHub", "Run MATHCOUNTS > Connect GitHub and Turso first. Missing: " +
+      missing.join(", ") + ".", ui.ButtonSet.OK);
+    return;
+  }
+  if (setting_("TURSO_STUDENT_TOKEN") === setting_("TURSO_TOKEN")) {
+    ui.alert("Build GitHub", "The student token is the same as the full-access token. It would be " +
+      "published, so make an insert-only one (see Connect GitHub and Turso) first.", ui.ButtonSet.OK);
+    return;
+  }
+
+  var sheet = SS.getSheetByName(DASHBOARD);
+  var codeErrors = codeProblems_(sheet.getRange(CODE_CELL).getDisplayValue())
+    .filter(function (p) { return p.level === "error"; });
+  if (codeErrors.length) {
+    ui.alert("Build GitHub", "Fix the code first: " + codeErrors[0].text, ui.ButtonSet.OK);
+    return;
+  }
+
+  try {
+    SS.toast("Encrypting today's check-in…", "Build GitHub", 60);
+    publishToGitHub_(JSON.stringify(buildBundle_(sheet)));
+  } catch (error) {
+    ui.alert("Build GitHub", "Nothing was published. " + (error.message || error), ui.ButtonSet.OK);
+    return;
+  }
+
+  warnUntilMidnight_(sheet);
+  SS.toast("Published. /hello has today's check-in in about a minute.", "Build GitHub", 10);
+  openAutoRefresh();
+}
+
+/**
+ * A warning-only protection: editing still works, but anyone who edits the
+ * Dashboard is told it won't reach /hello until the next Build GitHub.
+ * Scripts (including Auto refresh) are never warned.
+ */
+function warnUntilMidnight_(sheet) {
+  clearBuildWarning();
+  sheet.protect().setDescription(BUILD_WARNING).setWarningOnly(true);
+  ScriptApp.newTrigger("clearBuildWarning").timeBased().at(nextMidnight_(new Date())).create();
+}
+
+/** Runs at midnight (and before every build): drop the warning and its trigger. */
+function clearBuildWarning() {
+  SS.getProtections(SpreadsheetApp.ProtectionType.SHEET).forEach(function (protection) {
+    if (protection.getDescription() === BUILD_WARNING) protection.remove();
+  });
+  ScriptApp.getProjectTriggers().forEach(function (trigger) {
+    if (trigger.getHandlerFunction() === "clearBuildWarning") ScriptApp.deleteTrigger(trigger);
+  });
+}
+
+
+/* ---------- Turso ---------- */
+
+function tursoQuery_(sql, args) {
+  var stmt = { sql: sql };
+  if (args) {
+    stmt.args = args.map(function (a) {
+      return typeof a === "number" ? { type: "integer", value: String(a) } : { type: "text", value: String(a) };
+    });
+  }
+  var response = UrlFetchApp.fetch(tursoUrl_() + "/v2/pipeline", {
+    method: "post",
+    contentType: "application/json",
+    headers: { Authorization: "Bearer " + setting_("TURSO_TOKEN") },
+    payload: JSON.stringify({ requests: [{ type: "execute", stmt: stmt }, { type: "close" }] }),
+    muteHttpExceptions: true
+  });
+  if (response.getResponseCode() !== 200) {
+    throw new Error("Turso answered " + response.getResponseCode() + ". Check the Turso token.");
+  }
+  var result = JSON.parse(response.getContentText()).results[0];
+  if (result.type !== "ok") throw new Error("Turso: " + result.error.message);
+  var table = result.response.result;
+  return table.rows.map(function (row) {
+    var record = {};
+    table.cols.forEach(function (col, i) { record[col.name] = row[i].value; });
+    return record;
+  });
+}
+
+/**
+ * Pull waiting check-ins from Turso into the Dashboard, then delete them
+ * there; the Log is the record. Called by the Auto refresh sidebar.
+ * Answers are applied leniently: see planAnswers_.
+ */
+function syncTurso() {
+  if (!setting_("TURSO_TOKEN")) {
+    return { ok: false, error: "Turso isn't connected. Run MATHCOUNTS > Connect GitHub and Turso." };
+  }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(25000)) return { ok: false, error: "Still busy with the last refresh." };
+
+  try {
+    var rows = tursoQuery_("SELECT id, student, received, message, leaving, answers FROM checkins ORDER BY id LIMIT 500");
+    var result = { ok: true, imported: 0, unknown: 0 };
+    if (!rows.length) return result;
+
+    var sheet = SS.getSheetByName(DASHBOARD);
+    var fields = readAnnouncement_(sheet).fields;
+    var rowsById = {};
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= FIRST_STUDENT_ROW) {
+      sheet.getRange(FIRST_STUDENT_ROW, 2, lastRow - FIRST_STUDENT_ROW + 1, 1).getDisplayValues()
+        .forEach(function (cell, i) {
+          var id = digitsOnly_(cell[0]);
+          if (id) rowsById[id] = FIRST_STUDENT_ROW + i;
+        });
+    }
+
+    var lastId = 0;
+    rows.forEach(function (checkin) {
+      lastId = Math.max(lastId, Number(checkin.id));
+      var id = digitsOnly_(checkin.student);
+      if (!rowsById[id]) { result.unknown += 1; return; }
+      var answers = {};
+      try { answers = JSON.parse(checkin.answers || "{}"); } catch (error) { answers = {}; }
+      var writes = planAnswers_(fields, id, answers, true);
+      recordCheckIn_(sheet, rowsById[id], writes, checkin.message, checkin.leaving,
+        new Date(Number(checkin.received)));
+      result.imported += 1;
+    });
+
+    tursoQuery_("DELETE FROM checkins WHERE id <= ?", [lastId]);
+    return result;
+  } catch (error) {
+    return { ok: false, error: String(error.message || error) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Menu: the sidebar that runs syncTurso on a timer (triggers can't go below a minute). */
+function openAutoRefresh() {
+  var page = HtmlService.createTemplateFromFile("AutoRefresh");
+  page.maxMinutes = MAX_REFRESH_MINUTES;
+  page.minSeconds = MIN_REFRESH_SECONDS;
+  SpreadsheetApp.getUi().showSidebar(page.evaluate().setTitle("Auto refresh"));
 }
 
 

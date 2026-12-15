@@ -547,26 +547,43 @@ Three things here are easy to get wrong and silently destructive:
 
 **Checking in twice** overwrites that student's `Dashboard` row — there is one row per student — and appends another `Log` entry. The log is the record; the dashboard is the view.
 
-**Overwriting never destroys an answer.** Before `E`, `F`, or a question's column is replaced with something different, whatever they held is appended to that cell's own note, stamped with the previous check-in time. A student who said they were leaving early, and then checked in again after a coach updated their message, would otherwise silently stop being marked as leaving. `New day` clears those two notes. It does **not** clear column D's note, which is the message template.
+**Overwriting never destroys an answer.** Before `E`, `F`, or a question's column is replaced with something different, whatever they held is appended to that cell's own note, stamped with the previous check-in time. A student who said they were leaving early, and then checked in again after a coach updated their message, would otherwise silently stop being marked as leaving. `Reset` clears those two notes. It does **not** clear column D's note, which is the message template.
 
 **Student text is stored as text.** Everything a student typed is written with a leading apostrophe, which Sheets hides: otherwise `=IMPORTRANGE(…)` in a message would run as a formula and `007` would become `7`.
 
-**The menu** is how everything runs. The one trigger is a simple `onEdit` that re-checks `B1` and `C1` when a coach types into them and turns the cell light red (`#f4cccc`) if a student would hit a problem. It never blocks the edit or opens a dialog, and it only ever clears that exact red.
+**The menu** is how everything runs. The triggers are a simple `onEdit` that re-checks `B1` and `C1` when a coach types into them and turns the cell light red (`#f4cccc`) if a student would hit a problem. It never blocks the edit or opens a dialog, and it only ever clears that exact red. `Build GitHub` also sets a one-off trigger at midnight that removes its edit warning.
 
 | Item | Does |
 |------|------|
-| `New day` | Rolls a fresh code, clears `C` through `F`, un-bolds the names |
-| `New code only` | Re-rolls the code mid-meeting, clears nothing |
+| `Reset` | Rolls a fresh code, clears `C` through `F`, un-bolds the names, and reminds you to run `Build GitHub` |
 | `New attendance column` | Appends one dated column to `Attendance`, formulas and checkboxes included |
 | `Evaluate template` | Expands the template in column D down the selection |
 | `Evaluate template and save note` | The same, keeping the template as a cell note |
 | `Restore template from note` | Puts the saved template back so it can be edited |
 | `Check code and announcement` | Explains every problem with `B1` and `C1`, colours them, and puts checkboxes in checkbox questions' blank student cells |
-| `Clear announcement answers` | Empties the columns `C1`'s questions write to, notes and colours too, after confirming. `New day` does **not** do this: those columns are G onward, which coaches also use |
+| `Clear announcement answers` | Empties the columns `C1`'s questions write to, notes and colours too, after confirming. `Reset` does **not** do this: those columns are G onward, which coaches also use |
+| `Build GitHub` | Publishes today's check-in to `/hello` (see **Fast Check-In**), warns anyone who edits the Dashboard until midnight, and opens `Auto refresh` |
+| `Auto refresh` | A sidebar that pulls check-ins from Turso every 20+ seconds, from a start time, for up to two hours |
+| `Check-in link` | Shows the `/hello#key=…` link to shorten with bit.ly once |
+| `Connect GitHub and Turso…` | Saves the three tokens as script properties |
 
-Each does exactly one thing. `New day` does **not** add an attendance column: meetings get cancelled, codes get re-rolled, and a reset should never silently mark a column that did not happen.
+Each does exactly one thing. `Reset` does **not** add an attendance column: meetings get cancelled, codes get re-rolled, and a reset should never silently mark a column that did not happen.
 
 Neither action announces the new code. It lands in `B1`, in front of whoever ran the menu item, and a dialog on top of it would only need dismissing.
+
+### Fast Check-In
+
+The district only lets signed-in IUSD accounts reach the Apps Script, and `/hello` can never be signed in, so `/hello` no longer talks to the script at all (`hello_mode: static` in `content/site.yml`).
+
+- **`Build GitHub`** encrypts everything the page needs and commits it to `content/checkin.json` through the GitHub contents API; the push rebuilds the site, and `build.py` serves the file at `/hello/checkin.json`. The file holds a **gate** (the announcement, its questions, the Turso address, and the students' insert-only token) and one **record per student** (first name, personal message, data-only questions). It lists no names or IDs.
+- **The keys.** A random link key lives in the bit.ly link (`/hello#key=…`, in the fragment so it never reaches a server log) and is remembered on the device. The day key is PBKDF2 of the link key and `B1`'s code; a student's key is PBKDF2 of the day key and their ID, and their record is filed under a tag derived from it. Encryption is HMAC-SHA256 in counter mode plus an HMAC seal, because that is all Apps Script and WebCrypto share. The details are at the top of the "Fast check-in" section of `Code.gs`, and `hello.js` mirrors them.
+- **Check-in is instant.** The page decrypts, shows the welcome and the personal message from the record, and sends the check-in to Turso behind it. If that fails twice, the result screen adds "Something went wrong. Please tell a coach."
+- **Two Turso tokens.** The full-access one stays in the script's properties. The one inside the gate can only add rows to `checkins` (`turso db tokens create rancho-mathcounts -p checkins:data_add`); everyone who has the link and the code can extract it, so it must never be the full one. `Build GitHub` refuses if the two are the same.
+- **`Auto refresh`** reads `checkins`, writes each row into the Dashboard and the Log exactly as a live check-in would (answers that no longer fit `C1` are skipped rather than losing the attendance), and deletes what it imported. Apps Script triggers can't run more often than once a minute, so the timer lives in the sidebar, which must stay open.
+- **Staleness is visible.** The published check-in expires at midnight; after `Build GitHub`, the Dashboard carries a warning-only protection saying edits won't reach `/hello` until the next build, removed by a midnight trigger.
+- **Honest limits.** With the link, a four-character code can be brute-forced offline by someone determined (minutes to hours); PBKDF2 stops casual guessing, nothing more. A student record needs that student's ID. Anyone with the link and code could add junk rows until the next `Reset`.
+
+The Apps Script's own page (`/exec`, `MATHCOUNTS.html`) still works for devices signed in to an IUSD account and writes to the sheet directly.
 
 ### The Day Code
 

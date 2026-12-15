@@ -9,9 +9,12 @@
 apps_script_url: "https://script.google.com/a/macros/iusd.org/s/AKfycbyGusCXDx4l3Pzr7BZOlu_YJ07trDyvKrTs26lr5Z55-IWoCncS2dvjaXxlbm8jtVNz5Q/exec"
 
 # What /hello shows:
-#   form      its own check-in form (needs the Apps Script reachable from
-#             students' devices without signing in)
+#   static    the check-in published by the spreadsheet's MATHCOUNTS >
+#             Build GitHub (content/checkin.json); check-ins go to Turso.
+#             Students need the bit.ly link from MATHCOUNTS > Check-in link.
+#   form      its own check-in form talking to the Apps Script directly
+#             (blocked by the district for signed-out requests)
 #   redirect  sends students to the Apps Script's own page (apps_script_url),
 #             which works on devices signed in to an IUSD account
 #   off       nothing: just the site's header and footer
-hello_mode: off
+hello_mode: static

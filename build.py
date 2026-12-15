@@ -330,8 +330,8 @@ def main() -> int:
     if hello_mode is False:  # YAML reads a bare  off  as false
         hello_mode = "off"
     hello_mode = str(hello_mode or "form").strip()
-    if hello_mode not in ("form", "redirect", "off"):
-        raise SystemExit(f"site.yml: hello_mode is {hello_mode!r}; use form, redirect or off")
+    if hello_mode not in ("form", "redirect", "static", "off"):
+        raise SystemExit(f"site.yml: hello_mode is {hello_mode!r}; use static, form, redirect or off")
     if hello_mode == "redirect" and not endpoint:
         raise SystemExit("site.yml: hello_mode is redirect but apps_script_url is empty")
     if not endpoint:
@@ -404,6 +404,13 @@ def main() -> int:
     # static assets
     for name in ("site.css", "site.js", "form.js", "hello.js"):
         shutil.copy(TEMPLATES / name, OUT / name)
+
+    # The encrypted check-in that the spreadsheet's "Build GitHub" commits.
+    bundle = CONTENT / "checkin.json"
+    if bundle.exists():
+        shutil.copy(bundle, OUT / "hello" / "checkin.json")
+    elif hello_mode == "static":
+        print("  ! no content/checkin.json yet - run Build GitHub in the spreadsheet")
 
     # Self-contained pages published as they are, outside the site's design:
     # static/cheese/ becomes /cheese/. A folder's index.html is its address,
