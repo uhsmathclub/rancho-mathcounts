@@ -71,8 +71,18 @@
           })
           .withFailureHandler(function (e) {
             busy = false;
-            note("Problem: " + (e && e.message || e));
-            if (then) then();
+            var message = String(e && e.message || e);
+            if (/PERMISSION_DENIED/.test(message)) {
+              // A known Apps Script problem when several Google accounts are signed in.
+              stop("This browser is signed in to more than one Google account, and Google " +
+                "sent this panel's requests from the wrong one. Open the spreadsheet in a " +
+                "window where only your IUSD account is signed in (a separate Chrome profile " +
+                "or a guest window), or use MATHCOUNTS > Refresh from Turso now.");
+              status.className = "bad";
+            } else {
+              note("Problem: " + message);
+            }
+            if (then && running) then();
           })
           .syncTurso();
       }

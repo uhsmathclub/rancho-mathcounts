@@ -564,6 +564,7 @@ Three things here are easy to get wrong and silently destructive:
 | `Clear announcement answers` | Empties the columns `C1`'s questions write to, notes and colours too, after confirming. `Reset` does **not** do this: those columns are G onward, which coaches also use |
 | `Build GitHub` | Publishes today's check-in to `/hello` (see **Fast Check-In**), warns anyone who edits the Dashboard until midnight, and opens `Auto refresh` |
 | `Auto refresh` | A sidebar that pulls check-ins from Turso every 20+ seconds, from a start time, for up to two hours |
+| `Refresh from Turso now` | One import, right now. Works even when the sidebar can't: with several Google accounts signed in, the sidebar's calls fail with `PERMISSION_DENIED` |
 | `Check-in link` | Shows the `/hello#key=…` link to shorten with bit.ly once |
 | `Connect GitHub and Turso…` | Saves the three tokens as script properties |
 

@@ -68,6 +68,7 @@ function onOpen() {
     .addSeparator()
     .addItem("Build GitHub", "buildGitHub")
     .addItem("Auto refresh", "openAutoRefresh")
+    .addItem("Refresh from Turso now", "refreshFromTurso")
     .addItem("Check-in link", "showCheckinLink")
     .addItem("Connect GitHub and Turso…", "connectServices")
     .addToUi();
@@ -2261,6 +2262,19 @@ function syncTurso() {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Menu: import once, right now. Menu items run as the spreadsheet's user
+ * even when the browser is signed in to several Google accounts, which
+ * breaks the sidebar's google.script.run calls (PERMISSION_DENIED).
+ */
+function refreshFromTurso() {
+  var result = syncTurso();
+  SS.toast(result.ok
+    ? (result.imported === 1 ? "1 check-in" : result.imported + " check-ins") + " imported." +
+      (result.unknown ? " " + result.unknown + " had an ID that isn't in column B." : "")
+    : "Problem: " + result.error, "Refresh from Turso", 10);
 }
 
 /** Menu: the sidebar that runs syncTurso on a timer (triggers can't go below a minute). */
