@@ -1,6 +1,10 @@
 # Build output — GitHub Actions publishes this, it is never committed.
 _site/
 
+# Node, if anyone runs npm here by accident (the site doesn't use it)
+node_modules/
+package-lock.json
+
 # Python
 __pycache__/
 *.py[cod]

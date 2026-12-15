@@ -107,7 +107,9 @@ function newDay() {
   }
 
   rollCode_();
+  // Editing is expected again after a Reset, so the Build GitHub warning goes.
   // The published check-in still has the old code until it is rebuilt.
+  clearBuildWarning();
   SS.toast("New code in B1. Run MATHCOUNTS > Build GitHub so /hello accepts it.", "Reset", 10);
 }
 

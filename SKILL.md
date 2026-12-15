@@ -555,7 +555,7 @@ Three things here are easy to get wrong and silently destructive:
 
 | Item | Does |
 |------|------|
-| `Reset` | Rolls a fresh code, clears `C` through `F`, un-bolds the names, and reminds you to run `Build GitHub` |
+| `Reset` | Rolls a fresh code, clears `C` through `F`, un-bolds the names, removes the `Build GitHub` edit warning, and reminds you to run `Build GitHub` |
 | `New attendance column` | Appends one dated column to `Attendance`, formulas and checkboxes included |
 | `Evaluate template` | Expands the template in column D down the selection |
 | `Evaluate template and save note` | The same, keeping the template as a cell note |
@@ -581,7 +581,7 @@ The district only lets signed-in IUSD accounts reach the Apps Script, and `/hell
 - **Check-in is instant.** The page decrypts, shows the welcome and the personal message from the record, and sends the check-in to Turso behind it. If that fails twice, the result screen adds "Something went wrong. Please tell a coach."
 - **Two Turso tokens.** The full-access one stays in the script's properties. The one inside the gate can only add rows to `checkins` (`turso db tokens create rancho-mathcounts -p checkins:data_add`); everyone who has the link and the code can extract it, so it must never be the full one. `Build GitHub` refuses if the two are the same.
 - **`Auto refresh`** reads `checkins`, writes each row into the Dashboard and the Log exactly as a live check-in would (answers that no longer fit `C1` are skipped rather than losing the attendance), and deletes what it imported. Apps Script triggers can't run more often than once a minute, so the timer lives in the sidebar, which must stay open.
-- **Staleness is visible.** The published check-in expires at midnight; after `Build GitHub`, the Dashboard carries a warning-only protection saying edits won't reach `/hello` until the next build, removed by a midnight trigger.
+- **Staleness is visible.** The published check-in expires at midnight; after `Build GitHub`, the Dashboard carries a warning-only protection saying edits won't reach `/hello` until the next build, removed by `Reset` or a midnight trigger.
 - **Honest limits.** With the link, a four-character code can be brute-forced offline by someone determined (minutes to hours); PBKDF2 stops casual guessing, nothing more. A student record needs that student's ID. Anyone with the link and code could add junk rows until the next `Reset`.
 
 The Apps Script's own page (`/exec`, `MATHCOUNTS.html`) still works for devices signed in to an IUSD account and writes to the sheet directly.
